@@ -1,8 +1,12 @@
+from __future__ import annotations
+
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from typing import List, Optional
-from rag.rag_orchestrator import FootballRAGSystem
+from typing import TYPE_CHECKING, List, Optional
+
+if TYPE_CHECKING:
+    from rag.rag_orchestrator import FootballRAGSystem
 
 
 class AsyncRAGWrapper:

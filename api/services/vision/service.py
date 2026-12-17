@@ -23,24 +23,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple
 
-import networkx as nx
 import numpy as np
-import torch
 
 from api.repositories.vision_repo import VisionRepository
-from vision.analytics.possession_passes import FramePossessionState, PassEvent, PossessionAndPassTracker
-from vision.analytics.slm_bridge import generate_slm_tactical_summary
-from vision.analytics.strengths_weaknesses import TacticalStrengthsWeaknessesEngine
-from vision.analytics.tactical_shape import AttackDefenseShapeAnalyzer
-from vision.analytics.team_network import TeamNetworkAnalyzer
 from vision.models_registry import load_vision_config
-from vision.pipeline.detector_tracker import FrameDetections, interpolate_ball_intra_clip
-from vision.pipeline.homography import PitchHomographyMapper
-from vision.pipeline.scene_filter import SceneAndCameraGate
-from vision.pipeline.team_classifier import HybridTeamExtractor
-from vision.providers.base import get_detector_provider
 from vision.schemas import (
     AnalyzeVideoRequest,
     AttackProfileMetrics,
@@ -55,7 +43,10 @@ from vision.schemas import (
     TeamNetworkSummary,
     TeamTacticalProfile,
 )
-from vision.viz.annotator import TacticalVideoAnnotator, _ensure_vibrant_bgr
+
+if TYPE_CHECKING:
+    from vision.pipeline.detector_tracker import FrameDetections
+    from vision.viz.annotator import TacticalVideoAnnotator
 
 logger = logging.getLogger("vision.domain")
 
@@ -96,6 +87,8 @@ def build_period_summaries(
     buckets: Dict[int, _BucketAccumulator],
 ) -> List[TacticalPeriodSummary]:
     """Finalize chronological 15-minute period metrics from accumulated buckets."""
+    from vision.analytics.tactical_shape import AttackDefenseShapeAnalyzer
+
     out: List[TacticalPeriodSummary] = []
     for b_idx in sorted(buckets.keys()):
         b = buckets[b_idx]
@@ -243,6 +236,20 @@ class TacticalVisionService:
     ) -> Optional[TacticalMatchAnalysisResult]:
         """Execute streaming 7-stage analysis and return final result (or None if cancelled)."""
         import cv2
+        import networkx as nx
+        import torch
+
+        from vision.analytics.possession_passes import FramePossessionState, PassEvent, PossessionAndPassTracker
+        from vision.analytics.slm_bridge import generate_slm_tactical_summary
+        from vision.analytics.strengths_weaknesses import TacticalStrengthsWeaknessesEngine
+        from vision.analytics.tactical_shape import AttackDefenseShapeAnalyzer
+        from vision.analytics.team_network import TeamNetworkAnalyzer
+        from vision.pipeline.detector_tracker import FrameDetections, interpolate_ball_intra_clip
+        from vision.pipeline.homography import PitchHomographyMapper
+        from vision.pipeline.scene_filter import SceneAndCameraGate
+        from vision.pipeline.team_classifier import HybridTeamExtractor
+        from vision.providers.base import get_detector_provider
+        from vision.viz.annotator import TacticalVideoAnnotator, _ensure_vibrant_bgr
 
         detector = None
         homography = None
