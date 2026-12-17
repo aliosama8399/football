@@ -37,7 +37,7 @@ class HybridTeamExtractor:
 
     def __init__(self) -> None:
         self.fitted: bool = False
-        self.kmeans: Optional[KMeans] = None
+        self.kmeans: Optional[bool] = None
         self.team_lab_centroids: Dict[int, np.ndarray] = {}
         self.team_rgb_colors: Dict[int, List[int]] = {
             1: [0, 255, 102],   # Cyber green default until fitted
