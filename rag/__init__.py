@@ -16,7 +16,25 @@ Quick start:
     answer = rag.compare_teams("Barcelona", "Real Madrid")
 """
 
-from rag.rag_orchestrator import FootballRAGSystem
-from rag.providers         import get_kg_provider, get_vector_provider
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from rag.providers import get_kg_provider, get_vector_provider
+    from rag.rag_orchestrator import FootballRAGSystem
 
 __all__ = ["FootballRAGSystem", "get_kg_provider", "get_vector_provider"]
+
+
+def __getattr__(name: str) -> Any:
+    if name == "FootballRAGSystem":
+        from rag.rag_orchestrator import FootballRAGSystem
+        return FootballRAGSystem
+    if name == "get_kg_provider":
+        from rag.providers import get_kg_provider
+        return get_kg_provider
+    if name == "get_vector_provider":
+        from rag.providers import get_vector_provider
+        return get_vector_provider
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

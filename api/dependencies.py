@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from api.repositories import KnowledgeBaseRepository
 from api.repositories import Best11Repository
 from api.services.best11_service import Best11ApiService
@@ -5,14 +7,16 @@ from api.services.scout_service import ScoutApiService
 from api.repositories.scout_repo import ScoutRepository
 from rag.knowledge_base.kb import KnowledgeBase
 import logging
-from typing import AsyncGenerator, Optional
+from typing import TYPE_CHECKING, AsyncGenerator, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import Depends, HTTPException, Request
 
 from api.database import AsyncSessionLocal
-from rag.rag_orchestrator import FootballRAGSystem
 
 from api.async_rag import AsyncRAGWrapper
+
+if TYPE_CHECKING:
+    from rag.rag_orchestrator import FootballRAGSystem
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +51,8 @@ def init_rag_system(force_reload: bool = False) -> FootballRAGSystem:
         _async_rag = None
 
     if _rag_system is None:
+        from rag.rag_orchestrator import FootballRAGSystem
+
         logger.info("Initializing global FootballRAGSystem (force_reload=%s)...", force_reload)
         try:
             _rag_system = FootballRAGSystem()

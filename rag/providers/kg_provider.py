@@ -14,7 +14,6 @@ import yaml
 import logging
 from pathlib import Path
 from typing import Optional
-from neo4j import GraphDatabase
 
 from rag.providers.base import BaseKGProvider
 
@@ -49,6 +48,8 @@ class Neo4jProvider(BaseKGProvider):
 
     # ── Connection ─────────────────────────────────────────────────────────
     def connect(self) -> None:
+        from neo4j import GraphDatabase
+
         self._driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
         logger.info("Neo4j connected → %s", self.uri)
 

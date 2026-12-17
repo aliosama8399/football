@@ -164,7 +164,7 @@ jobs:
 
       - name: Install Test & Validation Dependencies
         run: |
-          python -m pip install --upgrade pip pytest pyyaml "pydantic[email]" email-validator pydantic-settings fastapi httpx numpy pandas scikit-learn mlflow "python-jose[cryptography]" bcrypt "sqlalchemy[asyncio]" greenlet asyncpg alembic
+          python -m pip install --upgrade pip pytest pyyaml "pydantic[email]" email-validator pydantic-settings fastapi httpx numpy pandas scikit-learn mlflow "python-jose[cryptography]" bcrypt "sqlalchemy[asyncio]" greenlet asyncpg alembic python-multipart python-dotenv neo4j openai
 
       - name: Bytecode Compile All Project Modules
         run: |
