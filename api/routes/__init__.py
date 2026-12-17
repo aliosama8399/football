@@ -9,6 +9,7 @@ from api.routes.kb import router as kb_router
 from api.routes.best11 import router as best11_router
 from api.routes.scout import router as scout_router
 from api.routes.jobs import router as jobs_router
+from api.routes.vision import router as vision_router
 
 __all__ = [
     "auth_router",
@@ -21,6 +22,7 @@ __all__ = [
     "kb_router",
     "best11_router",
     "scout_router",
-    "jobs_router"
+    "jobs_router",
+    "vision_router",
 ]
 

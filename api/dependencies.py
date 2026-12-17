@@ -25,6 +25,8 @@ _best11_repo: Optional["Best11Repository"] = None
 _best11_api_service: Optional["Best11ApiService"] = None
 _scout_repo: Optional["ScoutRepository"] = None
 _scout_api_service: Optional["ScoutApiService"] = None
+_vision_repo = None
+_vision_api_service = None
 
 
 def init_rag_system(force_reload: bool = False) -> FootballRAGSystem:
@@ -130,6 +132,8 @@ def init_knowledge_base(force_reload: bool = False) -> "KnowledgeBase":
         _best11_api_service = None
         _scout_repo = None
         _scout_api_service = None
+        _vision_repo = None
+        _vision_api_service = None
 
     if _kb is None:
         from rag.knowledge_base.kb import KnowledgeBase
@@ -322,3 +326,21 @@ def get_scout_api_service() -> "ScoutApiService":
         from api.services.scout_service import ScoutApiService
         _scout_api_service = ScoutApiService(get_scout_repo())
     return _scout_api_service
+
+
+def get_vision_repo():
+    """Inject the VisionRepository singleton shared with VisionApiService."""
+    global _vision_repo
+    if _vision_repo is None:
+        from api.services.vision_service import vision_job_manager
+        _vision_repo = vision_job_manager.repository
+    return _vision_repo
+
+
+def get_vision_api_service():
+    """Inject the VisionApiService singleton shared across REST and GraphQL."""
+    global _vision_api_service
+    if _vision_api_service is None:
+        from api.services.vision_service import vision_job_manager
+        _vision_api_service = vision_job_manager
+    return _vision_api_service

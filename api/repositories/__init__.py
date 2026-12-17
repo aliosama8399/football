@@ -5,6 +5,7 @@ from api.repositories.graph_repo import TeamGraphRepository
 from api.repositories.best11_repo import Best11Repository
 from api.repositories.kb_repo import KnowledgeBaseRepository
 from api.repositories.scout_repo import ScoutRepository
+from api.repositories.vision_repo import VisionRepository
 
 __all__ = [
     "UserRepository",
@@ -13,4 +14,6 @@ __all__ = [
     "TeamGraphRepository",
     "Best11Repository",
     "KnowledgeBaseRepository",
+    "ScoutRepository",
+    "VisionRepository",
 ]

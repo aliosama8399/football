@@ -16,6 +16,7 @@ Factory:
 
 import json
 import logging
+import os
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
@@ -76,7 +77,8 @@ class FAISSProvider(BaseVectorProvider):
         # default nprobe=1 cell, otherwise selective filters return nothing.
         if hasattr(self._index, "nprobe"):
             self._index.nprobe = self._nprobe
-        self._embedder = SentenceTransformer(self.embed_model)
+        embed_device = os.getenv("FOOTBALL_EMBED_DEVICE", "cpu").strip() or "cpu"
+        self._embedder = SentenceTransformer(self.embed_model, device=embed_device)
 
         with open(self.metadata_path, "r", encoding="utf-8") as f:
             self._metadata = json.load(f)
@@ -194,7 +196,8 @@ class PgVectorProvider(BaseVectorProvider):
                 pass
         self._pool = ThreadedConnectionPool(minconn=1, maxconn=10, dsn=self.dsn)
         if self._embedder is None:
-            self._embedder = SentenceTransformer(self.embed_model)
+            embed_device = os.getenv("FOOTBALL_EMBED_DEVICE", "cpu").strip() or "cpu"
+            self._embedder = SentenceTransformer(self.embed_model, device=embed_device)
         size = self.get_index_size()
         logger.info("pgvector pool connected: table=%s | vectors=%d | embed_model=%s",
                     self.table, size, self.embed_model)

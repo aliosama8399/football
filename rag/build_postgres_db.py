@@ -220,11 +220,14 @@ CREATE INDEX IF NOT EXISTS idx_matches_season ON matches(season);
 
 def insert_teams(cur, df: pd.DataFrame, tactics: dict):
     aggregates = build_team_aggregates(df)
-    rows = []
+    dedup_rows = {}
     for team, agg in aggregates.items():
-        t = tactics.get(team, {})
-        rows.append((
-            team,
+        team_key = str(team).strip()
+        if not team_key:
+            continue
+        t = tactics.get(team_key, tactics.get(team, {}))
+        dedup_rows[team_key] = (
+            team_key,
             agg["league"],
             agg["total_matches"],
             agg["avg_goals_home"],
@@ -249,7 +252,8 @@ def insert_teams(cur, df: pd.DataFrame, tactics: dict):
             t.get("defense_headline", ""),
             t.get("strengths",  []),
             t.get("weaknesses", []),
-        ))
+        )
+    rows = list(dedup_rows.values())
 
     execute_values(cur,
         """
@@ -443,6 +447,22 @@ def main(drop: bool = False):
             logger.warning(
                 "team_tactics.json not found — run `python rag/extract_tactics.py` first."
             )
+
+        # Self-heal any duplicate keys / corrupted collation btree index in persisted volumes
+        cur.execute("""
+            DELETE FROM teams a USING teams b
+            WHERE a.ctid < b.ctid AND a.name = b.name;
+        """)
+        cur.execute("REINDEX TABLE teams;")
+        cur.execute("""
+            DELETE FROM matches a USING matches b
+            WHERE a.ctid < b.ctid
+              AND a.date IS NOT DISTINCT FROM b.date
+              AND a.home_team IS NOT DISTINCT FROM b.home_team
+              AND a.away_team IS NOT DISTINCT FROM b.away_team;
+        """)
+        cur.execute("REINDEX TABLE matches;")
+        conn.commit()
 
         insert_teams(cur, df, tactics)
         conn.commit()
