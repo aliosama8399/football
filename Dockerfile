@@ -30,7 +30,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libgomp1 curl tini ca-certificates \
+        libgomp1 libgl1 libglib2.0-0 ffmpeg curl tini ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # ── Layer 1: base dependency set (cached; downloads land in the uv cache) ────
@@ -38,9 +38,9 @@ COPY pyproject.toml uv.lock* ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
-# ── Layer 2: CUDA torch swap (heavy ~2.5 GB) ─────────────────────────────────
+# ── Layer 2: CUDA torch + torchvision swap (heavy ~2.5 GB) ───────────────────
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv pip install --python /app/.venv/bin/python "torch==2.13.0" \
+    uv pip install --python /app/.venv/bin/python "torch==2.13.0" "torchvision==0.28.0" \
         --index-url https://download.pytorch.org/whl/cu126 --reinstall-package torch
 
 # ── Layer 3: GPU inference wheels (onnxruntime-gpu + genai-cuda) ─────────────
@@ -49,11 +49,18 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install --python /app/.venv/bin/python "onnxruntime-gpu==1.26.0" && \
     uv pip install --python /app/.venv/bin/python "onnxruntime-genai-cuda==0.14.1" 
 
+# ── Layer 3b: Headless Tactical CV wheels (preserve CUDA torch & headless cv2)
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --python /app/.venv/bin/python \
+        "opencv-python-headless>=4.10.0" "imageio-ffmpeg>=0.5.1" \
+        "supervision>=0.25.0" "polars>=0.20.0" "lap>=0.5.12" "py-cpuinfo" "ultralytics-thop>=2.2.4" "seaborn" && \
+    uv pip install --python /app/.venv/bin/python --no-deps \
+        "ultralytics>=8.3.0"
 
 # ── Layer 4: hard verification (no silent CPU fallbacks) ─────────────────────
 RUN /app/.venv/bin/python -c "import onnxruntime as o; p=o.get_available_providers(); \
     print('ORT providers:', p); assert 'CUDAExecutionProvider' in p, 'FATAL: onnxruntime-gpu not active'" \
- && /app/.venv/bin/python -c "import torch; print('torch:', torch.__version__); \
+ && /app/.venv/bin/python -c "import torch, torchvision, cv2, supervision, ultralytics; print('torch:', torch.__version__, 'cv2:', cv2.__version__); \
     assert 'cu126' in torch.__version__, 'FATAL: torch is not the CUDA build'"
 
 # ── Application code (big artifacts excluded by .dockerignore) ────────────────

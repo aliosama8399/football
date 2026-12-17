@@ -137,6 +137,21 @@ football_drift_detected_total = Counter(
     ["drift_type"],
 )
 
+# ── Tactical Camera Vision Metrics ───────────────────────────────────────────
+football_vision_jobs_total = Counter(
+    "football_vision_jobs_total",
+    "Total tactical camera vision analysis jobs by completion status and detector",
+    ["status", "detector"],
+)
+football_vision_frames_processed_total = Counter(
+    "football_vision_frames_processed_total",
+    "Total sampled video frames processed by the tactical vision pipeline",
+)
+football_vision_last_fps = Gauge(
+    "football_vision_last_fps",
+    "Throughput (sampled FPS) of the most recent tactical vision pipeline job",
+)
+
 
 def load_cached_metrics():
     """Load latest metrics from disk on application startup."""
@@ -327,6 +342,15 @@ def record_prediction_evaluation_metrics(
 def get_prometheus_metrics_bytes() -> bytes:
     """Generate Prometheus scrape payload."""
     return generate_latest(REGISTRY)
+
+
+def record_vision_job_metrics(status: str, detector: str, frames: int, fps: float) -> None:
+    """Record tactical vision job completion status, processed frames, and throughput."""
+    football_vision_jobs_total.labels(status=str(status), detector=str(detector)).inc()
+    if frames > 0:
+        football_vision_frames_processed_total.inc(int(frames))
+    if fps > 0:
+        football_vision_last_fps.set(float(fps))
 
 
 def send_live_metric(metric_type: str, data: dict, api_url: Optional[str] = None) -> bool:

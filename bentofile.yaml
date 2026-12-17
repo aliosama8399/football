@@ -8,6 +8,8 @@ include:
   - "serving/**/*.py"
   - "api/**/*.py"
   - "api/static/**/*"
+  - "vision/**/*.py"
+  - "vision/config.yaml"
   - "rag/**/*.py"
   - "rag/knowledge_base/**/*"
   - "rag/vector_store/**/*"
@@ -35,6 +37,9 @@ python:
 docker:
   system_packages:
     - libgomp1
+    - libgl1
+    - libglib2.0-0
+    - ffmpeg
   env:
     PYTHONUNBUFFERED: "1"
     KG_PROVIDER: "neo4j"

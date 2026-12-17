@@ -60,6 +60,10 @@
                 <span class="nav-icon">🔭</span>
                 <span class="nav-label">SCOUTING</span>
             </button>
+            <button class="nav-item" data-tab="vision-tab">
+                <span class="nav-icon">🎥</span>
+                <span class="nav-label">TACTICAL CAM</span>
+            </button>
             <button class="nav-item" data-tab="contribute-tab">
                 <span class="nav-icon">📝</span>
                 <span class="nav-label">DATA CONTRIBUTE</span>
@@ -499,6 +503,143 @@
                                 <div class="empty-icon">🔭</div>
                                 <div>AWAITING SCOUT CRITERIA</div>
                                 <div class="empty-desc">Pick a position and range — the scout ranks the top-N candidates by weighted season stats.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5.5: Tactical Camera Video & Team Network Analysis -->
+            <div id="vision-tab" class="tab-content">
+                <div class="vision-layout">
+                    <div class="vision-control-panel">
+                        <div class="panel-header">TACTICAL CAM UPLOAD &amp; PIPELINE</div>
+                        <div class="panel-body">
+                            <div id="vision-dropzone" class="vision-dropzone">
+                                <input type="file" id="vision-file-input" accept=".mp4,.mkv,.avi,.mov,.webm" style="display:none;">
+                                <div class="vision-drop-icon">🎥</div>
+                                <div id="vision-drop-title" class="vision-drop-title">DROP MATCH SUMMARY OR TACTICAL CAM VIDEO</div>
+                                <div class="empty-desc" style="margin:6px auto 10px;">Supports .mp4, .mkv, .avi, .mov, .webm (highlights with cuts or full tactical cam)</div>
+                                <button type="button" id="vision-pick-btn" class="tech-btn accent-border">SELECT VIDEO FILE</button>
+                                <div id="vision-upload-meta" class="vision-meta-pill" style="display:none;"></div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="vision-league-select">TEAM LEAGUE FILTER</label>
+                                <select id="vision-league-select" class="tech-select">
+                                    <option value="all" selected>All Top 5 Leagues (Domestic &amp; European)</option>
+                                    <option value="Premier_League">Premier League</option>
+                                    <option value="La_Liga">La Liga</option>
+                                    <option value="Serie_A">Serie A</option>
+                                    <option value="Bundesliga">Bundesliga</option>
+                                    <option value="Ligue_1">Ligue 1</option>
+                                </select>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group" style="flex:1;">
+                                    <label for="vision-team-a">TEAM A</label>
+                                    <select id="vision-team-a" class="tech-select">
+                                        <option value="Team A">Loading teams...</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="flex:1;">
+                                    <label for="vision-team-b">TEAM B</label>
+                                    <select id="vision-team-b" class="tech-select">
+                                        <option value="Team B">Loading teams...</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="vision-detector-select">OBJECT DETECTION MODEL</label>
+                                <select id="vision-detector-select" class="tech-select">
+                                    <option value="football_yolo11m">Football YOLOv11m (Pretrained HF — Recommended)</option>
+                                    <option value="nafie_soccernet">Mostafa-Nafie SoccerNet YOLOv8m (Pretrained)</option>
+                                    <option value="coco_baseline">MS COCO Baseline (YOLOv11n — Comparison)</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="vision-preset-select">MATCH SAMPLING PROFILE</label>
+                                <select id="vision-preset-select" class="tech-select">
+                                    <option value="full_match_tactical">Full 90m Match — Tactical (5 Hz, Unlimited Frames)</option>
+                                    <option value="full_match_fast">Full 90m Match — Fast Scout (3 Hz, Unlimited Frames)</option>
+                                    <option value="clip_hd" selected>Short Clip / Highlight — HD (12 Hz, Max 450 Frames)</option>
+                                    <option value="custom">Custom Stride &amp; Frame Limit</option>
+                                </select>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group" style="flex:1;">
+                                    <label for="vision-stride">FRAME STRIDE</label>
+                                    <input type="number" id="vision-stride" class="tech-input" min="1" max="30" value="2">
+                                </div>
+                                <div class="form-group" style="flex:1;">
+                                    <label for="vision-max-frames">MAX FRAMES (0 = FULL 90M)</label>
+                                    <input type="number" id="vision-max-frames" class="tech-input" min="0" max="300000" value="300">
+                                </div>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group" style="flex:1;">
+                                    <label for="vision-start-min">START MIN</label>
+                                    <input type="number" id="vision-start-min" class="tech-input" min="0" max="180" step="0.5" value="0">
+                                </div>
+                                <div class="form-group" style="flex:1;">
+                                    <label for="vision-end-min">END MIN (BLANK=END)</label>
+                                    <input type="number" id="vision-end-min" class="tech-input" min="0.5" max="200" step="0.5" placeholder="Full">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="vision-render-mode">ANNOTATED VIDEO OUTPUT MODE</label>
+                                <select id="vision-render-mode" class="tech-select">
+                                    <option value="full" selected>Full Annotated H.264 MP4 (Streamed)</option>
+                                    <option value="highlights">Key Passing &amp; Gap Clips Only (Smaller File)</option>
+                                    <option value="none">Telemetry + 2D Timeline Only (Fastest)</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:12px;">
+                                <label class="tech-check-label">
+                                    <input type="checkbox" id="vision-use-keypoints" class="tech-check" checked>
+                                    32-KEYPOINT PITCH HOMOGRAPHY (auto-fallback for zoomed clips)
+                                </label>
+                                <label class="tech-check-label" style="margin-top:6px;">
+                                    <input type="checkbox" id="vision-run-slm" class="tech-check" checked>
+                                    FEED FINISHED MATCH TELEMETRY TO TACTICAL SLM
+                                </label>
+                            </div>
+
+                            <div class="vision-btn-stack">
+                                <button type="button" id="vision-analyze-btn" class="tech-btn block-btn accent-fill" disabled>▶ ANALYZE MATCH &amp; TEAM NETWORK</button>
+                                <button type="button" id="vision-compare-btn" class="tech-btn block-btn accent-border" disabled>⚔️ COMPARE PRETRAINED VS MS COCO</button>
+                            </div>
+
+                            <div id="vision-progress-box" class="vision-progress-box" style="display:none;">
+                                <div style="display:flex; justify-content:space-between; font-size:0.72rem; margin-bottom:6px; gap:8px;">
+                                    <span id="vision-stage-label">STAGE 1/7</span>
+                                    <span id="vision-progress-pct">0%</span>
+                                </div>
+                                <div class="prob-bar-wrapper" style="height:8px; margin-bottom:8px;">
+                                    <div id="vision-progress-bar" class="prob-bar-fill" style="width:0%;"></div>
+                                </div>
+                                <div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
+                                    <button type="button" id="vision-cancel-btn" class="tech-btn muted-btn" style="padding:3px 10px; font-size:0.62rem; display:none;">⏹ CANCEL RUNNING JOB</button>
+                                </div>
+                                <pre id="vision-job-logs" class="vision-logs-pre">Waiting for pipeline start...</pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="vision-results-panel">
+                        <div class="panel-header">TACTICAL VIDEO TELEMETRY, TEAM NETWORK &amp; SLM DOSSIER</div>
+                        <div class="panel-body" id="vision-results-container">
+                            <div class="empty-state">
+                                <div class="empty-icon">🎥</div>
+                                <div>AWAITING TACTICAL VIDEO UPLOAD</div>
+                                <div class="empty-desc">Upload a match summary or tactical camera clip to extract teams, build passing networks, measure possession, attack/defence shapes, and synthesize a full SLM coaching breakdown.</div>
                             </div>
                         </div>
                     </div>
