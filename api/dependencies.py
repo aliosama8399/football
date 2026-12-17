@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from api.repositories import KnowledgeBaseRepository
 from api.repositories import Best11Repository
 from api.services.best11_service import Best11ApiService
@@ -5,14 +7,16 @@ from api.services.scout_service import ScoutApiService
 from api.repositories.scout_repo import ScoutRepository
 from rag.knowledge_base.kb import KnowledgeBase
 import logging
-from typing import AsyncGenerator, Optional
+from typing import TYPE_CHECKING, AsyncGenerator, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import Depends, HTTPException, Request
 
 from api.database import AsyncSessionLocal
-from rag.rag_orchestrator import FootballRAGSystem
 
 from api.async_rag import AsyncRAGWrapper
+
+if TYPE_CHECKING:
+    from rag.rag_orchestrator import FootballRAGSystem
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +29,8 @@ _best11_repo: Optional["Best11Repository"] = None
 _best11_api_service: Optional["Best11ApiService"] = None
 _scout_repo: Optional["ScoutRepository"] = None
 _scout_api_service: Optional["ScoutApiService"] = None
+_vision_repo = None
+_vision_api_service = None
 
 
 def init_rag_system(force_reload: bool = False) -> FootballRAGSystem:
@@ -45,6 +51,8 @@ def init_rag_system(force_reload: bool = False) -> FootballRAGSystem:
         _async_rag = None
 
     if _rag_system is None:
+        from rag.rag_orchestrator import FootballRAGSystem
+
         logger.info("Initializing global FootballRAGSystem (force_reload=%s)...", force_reload)
         try:
             _rag_system = FootballRAGSystem()
@@ -130,6 +138,8 @@ def init_knowledge_base(force_reload: bool = False) -> "KnowledgeBase":
         _best11_api_service = None
         _scout_repo = None
         _scout_api_service = None
+        _vision_repo = None
+        _vision_api_service = None
 
     if _kb is None:
         from rag.knowledge_base.kb import KnowledgeBase
@@ -322,3 +332,21 @@ def get_scout_api_service() -> "ScoutApiService":
         from api.services.scout_service import ScoutApiService
         _scout_api_service = ScoutApiService(get_scout_repo())
     return _scout_api_service
+
+
+def get_vision_repo():
+    """Inject the VisionRepository singleton shared with VisionApiService."""
+    global _vision_repo
+    if _vision_repo is None:
+        from api.services.vision_service import vision_job_manager
+        _vision_repo = vision_job_manager.repository
+    return _vision_repo
+
+
+def get_vision_api_service():
+    """Inject the VisionApiService singleton shared across REST and GraphQL."""
+    global _vision_api_service
+    if _vision_api_service is None:
+        from api.services.vision_service import vision_job_manager
+        _vision_api_service = vision_job_manager
+    return _vision_api_service

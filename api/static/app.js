@@ -51,6 +51,9 @@ function initTabNavigation() {
             if (currentTab === 'scout-tab') {
                 // Nothing to preload — the scout tab only needs user criteria.
             }
+            if (currentTab === 'vision-tab') {
+                resumeLatestVisionJobIfAny();
+            }
             if (currentTab === 'simulator-tab') {
                 const simLeague = document.getElementById('sim-league-select').value;
                 loadSimulatorTeams(simLeague);
@@ -499,6 +502,9 @@ function setupEventListeners() {
     
     // Submit team profile edit
     document.getElementById('submit-profile-btn').addEventListener('click', submitTeamProfileEdit);
+
+    // Tactical Camera Vision tab
+    initTacticalVisionControls();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2416,4 +2422,677 @@ async function loadShadowAndLedger() {
     } catch (e) {
         console.error('Failed loading shadow & job ledger:', e);
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tactical Camera Video & Team Network Analysis Client
+// ─────────────────────────────────────────────────────────────────────────────
+
+let currentVisionVideoId = null;
+let currentVisionJobId = null;
+let currentVisionPollTimer = null;
+let lastVisionResult = null;
+let currentPitchVizMode = 'net_a';
+let uploadedVideoFps = 25.0;
+const VISION_LEAGUES = ['Premier_League', 'La_Liga', 'Serie_A', 'Bundesliga', 'Ligue_1'];
+const visionTeamsCache = {};
+
+async function fetchVisionLeagueTeams(league) {
+    if (visionTeamsCache[league]) return visionTeamsCache[league];
+    const query = `query GetTeams($league: String!) { leagueTeams(league: $league) }`;
+    const data = await graphqlQuery(query, { league });
+    const teams = Array.isArray(data?.leagueTeams) ? data.leagueTeams : [];
+    if (teams.length > 0) {
+        visionTeamsCache[league] = teams;
+    }
+    return teams;
+}
+
+function _populateVisionTeamSelect(selectEl, teams, preferredName) {
+    if (!selectEl) return;
+    selectEl.innerHTML = '';
+    teams.forEach(t => {
+        const display = t.replace(/_/g, ' ');
+        const opt = document.createElement('option');
+        opt.value = display;
+        opt.textContent = display;
+        selectEl.appendChild(opt);
+    });
+    if (preferredName && teams.some(t => t.replace(/_/g, ' ') === preferredName)) {
+        selectEl.value = preferredName;
+    }
+}
+
+async function loadVisionTeams(league = 'all') {
+    const selA = document.getElementById('vision-team-a');
+    const selB = document.getElementById('vision-team-b');
+    if (!selA || !selB) return;
+
+    const prevA = selA.value;
+    const prevB = selB.value;
+
+    try {
+        let rawTeams = [];
+        if (league === 'all') {
+            const batches = await Promise.all(VISION_LEAGUES.map(lg => fetchVisionLeagueTeams(lg)));
+            rawTeams = batches.flat();
+        } else {
+            rawTeams = await fetchVisionLeagueTeams(league);
+        }
+
+        const uniqueSorted = Array.from(new Set(rawTeams.filter(Boolean)))
+            .sort((a, b) => a.replace(/_/g, ' ').localeCompare(b.replace(/_/g, ' ')));
+
+        if (!uniqueSorted.length) {
+            _populateVisionTeamSelect(selA, ['Team A'], 'Team A');
+            _populateVisionTeamSelect(selB, ['Team B'], 'Team B');
+            return;
+        }
+
+        const cleanNames = uniqueSorted.map(t => t.replace(/_/g, ' '));
+        const hasPrevA = prevA && prevA !== 'Team A' && prevA !== 'Loading teams...' && cleanNames.includes(prevA);
+        const hasPrevB = prevB && prevB !== 'Team B' && prevB !== 'Loading teams...' && cleanNames.includes(prevB);
+
+        const defaultA = hasPrevA
+            ? prevA
+            : (cleanNames.includes('Barcelona') ? 'Barcelona' : cleanNames[0]);
+        let defaultB = hasPrevB
+            ? prevB
+            : (cleanNames.includes('Real Madrid') ? 'Real Madrid' : (cleanNames[1] || cleanNames[0]));
+        if (defaultB === defaultA && cleanNames.length > 1) {
+            defaultB = cleanNames.find(n => n !== defaultA) || defaultA;
+        }
+
+        _populateVisionTeamSelect(selA, uniqueSorted, defaultA);
+        _populateVisionTeamSelect(selB, uniqueSorted, defaultB);
+    } catch (e) {
+        console.error('Failed loading Vision team dropdowns:', e);
+        _populateVisionTeamSelect(selA, ['Team A'], 'Team A');
+        _populateVisionTeamSelect(selB, ['Team B'], 'Team B');
+    }
+}
+
+function applyVisionSamplingPreset(preset) {
+    const strideEl = document.getElementById('vision-stride');
+    const maxEl = document.getElementById('vision-max-frames');
+    const renderEl = document.getElementById('vision-render-mode');
+    if (!strideEl || !maxEl) return;
+
+    const fps = Math.max(12, Math.round(uploadedVideoFps || 25));
+    if (preset === 'full_match_tactical') {
+        strideEl.value = String(Math.max(1, Math.round(fps / 5)));
+        maxEl.value = '0';
+        if (renderEl && renderEl.value === 'full') {
+            renderEl.value = 'full';
+        }
+    } else if (preset === 'full_match_fast') {
+        strideEl.value = String(Math.max(1, Math.round(fps / 3)));
+        maxEl.value = '0';
+    } else if (preset === 'clip_hd') {
+        strideEl.value = '2';
+        maxEl.value = '450';
+    }
+}
+
+function initTacticalVisionControls() {
+    const dropzone = document.getElementById('vision-dropzone');
+    const fileInput = document.getElementById('vision-file-input');
+    const pickBtn = document.getElementById('vision-pick-btn');
+    const analyzeBtn = document.getElementById('vision-analyze-btn');
+    const compareBtn = document.getElementById('vision-compare-btn');
+    const presetSel = document.getElementById('vision-preset-select');
+    const cancelBtn = document.getElementById('vision-cancel-btn');
+    const leagueSel = document.getElementById('vision-league-select');
+    if (!dropzone || !fileInput) return;
+
+    if (leagueSel) {
+        leagueSel.addEventListener('change', (e) => loadVisionTeams(e.target.value));
+        loadVisionTeams(leagueSel.value || 'all');
+    } else {
+        loadVisionTeams('all');
+    }
+
+    pickBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+            uploadTacticalVideo(e.target.files[0]);
+        }
+    });
+
+    if (presetSel) {
+        presetSel.addEventListener('change', (e) => applyVisionSamplingPreset(e.target.value));
+    }
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', cancelActiveVisionJob);
+    }
+
+    dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            uploadTacticalVideo(e.dataTransfer.files[0]);
+        }
+    });
+
+    if (analyzeBtn) analyzeBtn.addEventListener('click', startTacticalVisionAnalysis);
+    if (compareBtn) compareBtn.addEventListener('click', compareVisionDetectorsVsCoco);
+    resumeLatestVisionJobIfAny();
+}
+
+async function cancelActiveVisionJob() {
+    if (!currentVisionJobId) return;
+    const cancelBtn = document.getElementById('vision-cancel-btn');
+    if (cancelBtn) {
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = 'CANCELLING...';
+    }
+    try {
+        await fetch(`${API_BASE}/vision/jobs/${encodeURIComponent(currentVisionJobId)}/cancel`, {
+            method: 'POST',
+        });
+    } catch (e) {
+        console.warn('Cancel request error:', e);
+    }
+}
+
+async function resumeLatestVisionJobIfAny() {
+    if (currentVisionPollTimer) return;
+    try {
+        const res = await fetch(`${API_BASE}/vision/jobs?limit=5`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const jobs = data.jobs || [];
+        if (!jobs.length) return;
+
+        const running = jobs.find(j => j.status === 'RUNNING');
+        if (running) {
+            const progressBox = document.getElementById('vision-progress-box');
+            if (progressBox) progressBox.style.display = 'block';
+            pollVisionJob(running.job_id);
+            currentVisionPollTimer = setInterval(() => pollVisionJob(running.job_id), 1500);
+            return;
+        }
+
+        if (!lastVisionResult) {
+            const latestDone = jobs.find(j => j.status === 'SUCCESS');
+            if (latestDone) {
+                await pollVisionJob(latestDone.job_id);
+            }
+        }
+    } catch (e) {
+        console.debug('Vision resume check skipped:', e);
+    }
+}
+
+async function uploadTacticalVideo(file) {
+    const metaPill = document.getElementById('vision-upload-meta');
+    const titleEl = document.getElementById('vision-drop-title');
+    const analyzeBtn = document.getElementById('vision-analyze-btn');
+    const compareBtn = document.getElementById('vision-compare-btn');
+    const presetSel = document.getElementById('vision-preset-select');
+
+    const totalMb = (file.size / (1024 * 1024)).toFixed(1);
+    titleEl.textContent = `UPLOADING: ${file.name} (0%)`;
+    metaPill.style.display = 'block';
+    metaPill.textContent = `Streaming 0.0 / ${totalMb} MB to FastAPI...`;
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+        const data = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', `${API_BASE}/vision/upload`, true);
+            if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            xhr.upload.onprogress = (ev) => {
+                if (ev.lengthComputable) {
+                    const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+                    const sentMb = (ev.loaded / (1024 * 1024)).toFixed(1);
+                    titleEl.textContent = `UPLOADING: ${file.name} (${pct}%)`;
+                    metaPill.textContent = `Streaming ${sentMb} / ${totalMb} MB (${pct}%)...`;
+                }
+            };
+            xhr.onload = () => {
+                let parsed = {};
+                try { parsed = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    resolve(parsed);
+                } else {
+                    reject(new Error(formatApiError(parsed, `Upload failed (${xhr.status})`)));
+                }
+            };
+            xhr.onerror = () => reject(new Error('Network error during video upload'));
+            xhr.send(form);
+        });
+
+        currentVisionVideoId = data.video_id;
+        uploadedVideoFps = Number(data.fps) || 25.0;
+        const mins = (Number(data.duration_s || 0) / 60.0).toFixed(1);
+        titleEl.textContent = `READY: ${data.filename}`;
+        metaPill.textContent = `ID: ${data.video_id} | ${data.width}x${data.height} @ ${data.fps} FPS | ${mins} min (${data.frame_count} frames)`;
+        if (presetSel && Number(data.duration_s || 0) >= 900) {
+            presetSel.value = 'full_match_tactical';
+            applyVisionSamplingPreset('full_match_tactical');
+        }
+        analyzeBtn.disabled = false;
+        compareBtn.disabled = false;
+    } catch (err) {
+        titleEl.textContent = 'UPLOAD FAILED — TRY ANOTHER FILE';
+        metaPill.textContent = err.message;
+    }
+}
+
+async function compareVisionDetectorsVsCoco() {
+    if (!currentVisionVideoId) return;
+    const container = document.getElementById('vision-results-container');
+    container.innerHTML = `
+        <div class="empty-state">
+            <div class="empty-icon">⚔️</div>
+            <div>BENCHMARKING FOOTBALL PRETRAINED MODELS VS MS COCO...</div>
+            <div class="empty-desc">Evaluating ball recall, player/GK/referee separation, confidence, and latency on sampled frames.</div>
+        </div>
+    `;
+    try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const res = await fetch(`${API_BASE}/vision/compare-detectors`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                video_id: currentVisionVideoId,
+                sample_frames: 15,
+                include_nafie: true,
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatApiError(data, 'Detector comparison failed'));
+        renderDetectorComparisonCard(data, container);
+    } catch (err) {
+        container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>COMPARISON ERROR</div><div class="empty-desc">${esc(err.message)}</div></div>`;
+    }
+}
+
+function renderDetectorComparisonCard(data, container) {
+    const rows = (data.benchmarks || []).map(b => {
+        const isWin = b.model_key === data.winner_key;
+        return `
+            <tr style="${isWin ? 'background:rgba(0,255,102,0.08);' : ''}">
+                <td><b>${esc(b.label)}</b> ${isWin ? '<span class="hud-badge">WINNER</span>' : ''}<div style="font-size:0.62rem;color:var(--text-muted);">${esc(b.source)}</div></td>
+                <td>${b.loaded ? `${b.ball_detection_rate_pct}%` : 'ERR'}</td>
+                <td>${b.loaded ? b.avg_players_per_frame : '-'}</td>
+                <td>${b.loaded ? b.referee_gk_separated_count : '-'}</td>
+                <td>${b.loaded ? `${b.mean_ball_conf} / ${b.mean_player_conf}` : '-'}</td>
+                <td>${b.loaded ? `${b.avg_inference_ms} ms` : esc(b.error || '')}</td>
+            </tr>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <div class="vision-deck">
+            <div class="vision-card">
+                <div class="vision-card-title">⚔️ PRETRAINED FOOTBALL DETECTORS VS MS COCO (${data.frames_sampled} FRAMES)</div>
+                <div class="empty-desc" style="max-width:none; margin-bottom:12px; color:var(--text-bright);">${esc(data.coco_comparison_summary)}</div>
+                <table class="ledger-table">
+                    <thead>
+                        <tr>
+                            <th>MODEL</th>
+                            <th>BALL RECALL</th>
+                            <th>AVG PLAYERS/F</th>
+                            <th>GK+REF SEPARATED</th>
+                            <th>CONF (BALL/PLY)</th>
+                            <th>LATENCY</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+async function startTacticalVisionAnalysis() {
+    if (!currentVisionVideoId) return;
+    if (currentVisionPollTimer) {
+        clearInterval(currentVisionPollTimer);
+        currentVisionPollTimer = null;
+    }
+
+    const progressBox = document.getElementById('vision-progress-box');
+    const stageLbl = document.getElementById('vision-stage-label');
+    const pctLbl = document.getElementById('vision-progress-pct');
+    const bar = document.getElementById('vision-progress-bar');
+    const logsEl = document.getElementById('vision-job-logs');
+
+    progressBox.style.display = 'block';
+    stageLbl.textContent = 'LAUNCHING PIPELINE...';
+    pctLbl.textContent = '5%';
+    bar.style.width = '5%';
+    logsEl.textContent = 'Submitting job to FastAPI VisionWorker...';
+
+    const maxRaw = Number(document.getElementById('vision-max-frames').value);
+    const endRaw = document.getElementById('vision-end-min')?.value;
+    const renderMode = document.getElementById('vision-render-mode')?.value || 'full';
+
+    const teamAStr = (document.getElementById('vision-team-a')?.value || 'Team A').replace(/_/g, ' ').trim() || 'Team A';
+    const teamBStr = (document.getElementById('vision-team-b')?.value || 'Team B').replace(/_/g, ' ').trim() || 'Team B';
+
+    const payload = {
+        video_id: currentVisionVideoId,
+        team_a_name: teamAStr,
+        team_b_name: teamBStr,
+        detector_model: document.getElementById('vision-detector-select').value,
+        sampling_preset: document.getElementById('vision-preset-select')?.value || 'custom',
+        frame_stride: Number(document.getElementById('vision-stride').value) || 2,
+        max_frames: Number.isFinite(maxRaw) && maxRaw >= 0 ? maxRaw : 300,
+        start_minute: Number(document.getElementById('vision-start-min')?.value) || 0.0,
+        end_minute: (endRaw !== undefined && String(endRaw).trim() !== '') ? Number(endRaw) : null,
+        use_pitch_keypoints: Boolean(document.getElementById('vision-use-keypoints').checked),
+        run_slm: Boolean(document.getElementById('vision-run-slm').checked),
+        render_mode: renderMode,
+        render_video: renderMode !== 'none',
+    };
+
+    try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const res = await fetch(`${API_BASE}/vision/analyze`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+        });
+        const job = await res.json();
+        if (!res.ok) throw new Error(formatApiError(job, 'Failed starting analysis'));
+
+        currentVisionJobId = job.job_id;
+        const cancelBtn = document.getElementById('vision-cancel-btn');
+        if (cancelBtn) {
+            cancelBtn.style.display = 'inline-block';
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = '⏹ CANCEL RUNNING JOB';
+        }
+        pollVisionJob(job.job_id);
+        currentVisionPollTimer = setInterval(() => pollVisionJob(job.job_id), 1500);
+    } catch (err) {
+        stageLbl.textContent = 'FAILED TO START';
+        logsEl.textContent = err.message;
+    }
+}
+
+async function pollVisionJob(jobId) {
+    currentVisionJobId = jobId;
+    const stageLbl = document.getElementById('vision-stage-label');
+    const pctLbl = document.getElementById('vision-progress-pct');
+    const bar = document.getElementById('vision-progress-bar');
+    const logsEl = document.getElementById('vision-job-logs');
+    const cancelBtn = document.getElementById('vision-cancel-btn');
+
+    try {
+        const res = await fetch(`${API_BASE}/vision/jobs/${encodeURIComponent(jobId)}`);
+        if (!res.ok) return;
+        const job = await res.json();
+
+        const winInfo = job.total_windows > 1 ? ` · WIN ${job.current_window}/${job.total_windows}` : '';
+        const frameInfo = job.total_frames > 0 ? ` [${job.processed_frames}/${job.total_frames}f${winInfo}]` : '';
+        const speedInfo = job.fps_throughput > 0 ? ` · ${job.fps_throughput.toFixed(1)} FPS` : '';
+        stageLbl.textContent = `STAGE ${job.stage_index}/${job.total_stages}: ${job.stage_name}${frameInfo}${speedInfo}`;
+        pctLbl.textContent = `${job.progress_pct}%`;
+        bar.style.width = `${job.progress_pct}%`;
+        if (cancelBtn) {
+            cancelBtn.style.display = (job.status === 'RUNNING' || job.status === 'PENDING') ? 'inline-block' : 'none';
+        }
+        if (job.logs && job.logs.length) {
+            logsEl.textContent = job.logs.slice(-12).join('\n');
+            logsEl.scrollTop = logsEl.scrollHeight;
+        }
+
+        if (job.status === 'SUCCESS' || job.status === 'FAILED' || job.status === 'CANCELLED') {
+            if (currentVisionPollTimer) {
+                clearInterval(currentVisionPollTimer);
+                currentVisionPollTimer = null;
+            }
+            if (cancelBtn) cancelBtn.style.display = 'none';
+            if (job.status === 'SUCCESS' && job.result) {
+                lastVisionResult = job.result;
+                renderTacticalVisionResults(job.result);
+            } else if (job.status === 'CANCELLED') {
+                document.getElementById('vision-results-container').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">⏹</div>
+                        <div>ANALYSIS CANCELLED</div>
+                        <div class="empty-desc">Job ${esc(job.job_id)} stopped cleanly and released GPU resources.</div>
+                    </div>
+                `;
+            } else if (job.status === 'FAILED') {
+                document.getElementById('vision-results-container').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">❌</div>
+                        <div>ANALYSIS FAILED</div>
+                        <div class="empty-desc">${esc(job.error || 'Unknown error')}</div>
+                    </div>
+                `;
+            }
+        }
+    } catch (e) {
+        console.error('Vision poll error:', e);
+    }
+}
+
+function renderTacticalVisionResults(res) {
+    const container = document.getElementById('vision-results-container');
+    const a = res.team_a;
+    const b = res.team_b;
+    const sc = res.scene_summary;
+
+    const swHtml = (team, labelColor) => `
+        <div class="vision-card">
+            <div class="vision-card-title" style="color:${labelColor};">${esc(team.team_name)} — STRENGTHS &amp; WEAKNESSES</div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--text-muted); margin-bottom:8px;">
+                ATTACK: <b>${esc(team.attack_shape.formation)}</b> (${team.attack_shape.width_m}m W · ${team.attack_shape.depth_m}m D · L/C/R ${team.attack_shape.left_channel_pct}%/${team.attack_shape.center_halfspace_pct}%/${team.attack_shape.right_channel_pct}%)<br>
+                DEFENCE: <b>${esc(team.defense_shape.block_type)}</b> (${esc(team.defense_shape.formation)} · Line ${team.defense_shape.defensive_line_height_m}m · Hull ${team.defense_shape.hull_area_m2} m² · DEF-MID ${team.defense_shape.def_mid_gap_m}m)
+            </div>
+            ${(team.strengths || []).map(s => `
+                <div class="sw-item">
+                    <div class="sw-item-title">+ ${esc(s.title)}</div>
+                    <div class="sw-item-ev">${esc(s.evidence)}</div>
+                </div>
+            `).join('')}
+            ${(team.weaknesses || []).map(w => `
+                <div class="sw-item weak">
+                    <div class="sw-item-title">! ${esc(w.title)}</div>
+                    <div class="sw-item-ev">${esc(w.evidence)}</div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+
+    container.innerHTML = `
+        <div class="vision-deck">
+            <div class="vision-kpi-strip">
+                <div class="vision-kpi-card">
+                    <div class="vision-kpi-label">POSSESSION SPLIT</div>
+                    <div class="vision-kpi-val">${a.possession.possession_pct}% / ${b.possession.possession_pct}%</div>
+                    <div class="vision-kpi-sub">${esc(a.team_name)} vs ${esc(b.team_name)}</div>
+                </div>
+                <div class="vision-kpi-card">
+                    <div class="vision-kpi-label">PASSES (COMP / PROG)</div>
+                    <div class="vision-kpi-val">${a.passes.completed_passes}/${a.passes.total_passes} · ${b.passes.completed_passes}/${b.passes.total_passes}</div>
+                    <div class="vision-kpi-sub">Prog: ${a.passes.progressive_passes} vs ${b.passes.progressive_passes}</div>
+                </div>
+                <div class="vision-kpi-card">
+                    <div class="vision-kpi-label">PLAYMAKER HUBS</div>
+                    <div class="vision-kpi-val">${esc(a.network.primary_hub_role)} · ${esc(b.network.primary_hub_role)}</div>
+                    <div class="vision-kpi-sub">Density: ${a.network.network_density} / ${b.network.network_density}</div>
+                </div>
+                <div class="vision-kpi-card">
+                    <div class="vision-kpi-label">TACTICAL CAM FRAMES</div>
+                    <div class="vision-kpi-val">${sc.tactical_frames} / ${sc.sampled_frames}</div>
+                    <div class="vision-kpi-sub">${sc.tactical_clips_count} clip(s) · ${esc(sc.detector_used)}</div>
+                </div>
+            </div>
+
+            <div class="vision-media-grid">
+                <div class="vision-card">
+                    <div class="vision-card-title">
+                        <span>ANNOTATED TACTICAL CAM FEED (H.264)</span>
+                        ${res.annotated_video_url ? `<a href="${res.annotated_video_url}" download="${res.job_id}.mp4" class="citation-chip" style="text-decoration:none;">⬇ DOWNLOAD MP4</a>` : ''}
+                    </div>
+                    ${res.annotated_video_url
+                        ? `<video class="vision-video-player" controls autoplay muted loop playsinline src="${res.annotated_video_url}"></video>`
+                        : `<div class="empty-desc">Video rendering disabled for this run.</div>`}
+                </div>
+
+                <div class="vision-card">
+                    <div class="vision-card-title">
+                        <span>INTERACTIVE 2D PITCH &amp; TEAM NETWORK</span>
+                        <div class="vision-mode-tabs">
+                            <button type="button" class="vision-mode-btn active" data-vmode="net_a">${esc(a.team_name)} NET</button>
+                            <button type="button" class="vision-mode-btn" data-vmode="net_b">${esc(b.team_name)} NET</button>
+                            <button type="button" class="vision-mode-btn" data-vmode="shape_atk">ATTACK SHAPE</button>
+                            <button type="button" class="vision-mode-btn" data-vmode="shape_def">DEFENCE BLOCK</button>
+                        </div>
+                    </div>
+                    <svg id="vision-pitch-svg" class="vision-svg-pitch" viewBox="0 0 525 340"></svg>
+                    <div id="vision-svg-caption" style="font-family:var(--font-mono); font-size:0.65rem; color:var(--text-muted); margin-top:6px;"></div>
+                </div>
+            </div>
+
+            <div class="vision-sw-grid">
+                ${swHtml(a, '#00ff66')}
+                ${swHtml(b, '#ffaa00')}
+            </div>
+
+            ${(res.periods && res.periods.length) ? `
+            <div class="vision-card">
+                <div class="vision-card-title">
+                    <span>⏱ CHRONOLOGICAL TACTICAL TIMELINE (${res.periods.length} WINDOWS · ${(sc.match_duration_analyzed_s / 60).toFixed(1)} MIN)</span>
+                    ${sc.halftime_side_swap_detected ? '<span class="hud-badge">HALF-TIME END SWAP NORMALIZED</span>' : ''}
+                </div>
+                <table class="ledger-table">
+                    <thead>
+                        <tr>
+                            <th>PERIOD</th>
+                            <th>HALF</th>
+                            <th>POSS (A / B)</th>
+                            <th>PASSES (PROG)</th>
+                            <th>${esc(a.team_name)} ATK/DEF</th>
+                            <th>${esc(b.team_name)} ATK/DEF</th>
+                            <th>GAPS (A/B)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${res.periods.map(p => `
+                            <tr>
+                                <td><b>${esc(p.period_label)}</b></td>
+                                <td>H${p.half}</td>
+                                <td>${p.possession_pct_a}% / ${p.possession_pct_b}%</td>
+                                <td>${p.passes_completed_a} (${p.progressive_passes_a}) · ${p.passes_completed_b} (${p.progressive_passes_b})</td>
+                                <td>${esc(p.atk_formation_a)} / ${esc(p.def_formation_a)}</td>
+                                <td>${esc(p.atk_formation_b)} / ${esc(p.def_formation_b)}</td>
+                                <td>${p.exposed_gaps_a} / ${p.exposed_gaps_b}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            ` : ''}
+
+            <div class="vision-card">
+                <div class="vision-card-title">
+                    <span>🧠 SLM POST-MATCH TACTICAL DOSSIER</span>
+                    <span class="citation-chip">PROVIDER: ${esc(res.slm_provider_used)}</span>
+                </div>
+                <pre class="dossier-pre">${esc(res.slm_tactical_report || 'SLM synthesis disabled.')}</pre>
+            </div>
+        </div>
+    `;
+
+    container.querySelectorAll('.vision-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            container.querySelectorAll('.vision-mode-btn').forEach(x => x.classList.remove('active'));
+            btn.classList.add('active');
+            currentPitchVizMode = btn.getAttribute('data-vmode');
+            drawInteractivePitchSvg(lastVisionResult, currentPitchVizMode);
+        });
+    });
+
+    currentPitchVizMode = 'net_a';
+    drawInteractivePitchSvg(res, 'net_a');
+}
+
+function drawInteractivePitchSvg(res, mode) {
+    const svg = document.getElementById('vision-pitch-svg');
+    const cap = document.getElementById('vision-svg-caption');
+    if (!svg || !res) return;
+
+    const sx = (x) => (x / 105.0) * 525.0;
+    const sy = (y) => (y / 68.0) * 340.0;
+
+    let inner = `
+        <rect x="4" y="4" width="517" height="332" fill="none" stroke="#2d5a3c" stroke-width="1.5"/>
+        <line x1="262.5" y1="4" x2="262.5" y2="336" stroke="#2d5a3c" stroke-width="1.2"/>
+        <circle cx="262.5" cy="170" r="45.7" fill="none" stroke="#2d5a3c" stroke-width="1.2"/>
+        <rect x="4" y="69.2" width="82.5" height="201.6" fill="none" stroke="#2d5a3c" stroke-width="1.2"/>
+        <rect x="438.5" y="69.2" width="82.5" height="201.6" fill="none" stroke="#2d5a3c" stroke-width="1.2"/>
+    `;
+
+    if (mode === 'net_a' || mode === 'net_b') {
+        const team = mode === 'net_a' ? res.team_a : res.team_b;
+        const col = mode === 'net_a' ? '#00ff66' : '#ffaa00';
+        const nodes = team.network.nodes || [];
+        const nodeMap = {};
+        nodes.forEach(n => { nodeMap[n.id] = n; });
+
+        (team.network.edges || []).forEach(e => {
+            const u = nodeMap[e.source];
+            const v = nodeMap[e.target];
+            if (!u || !v) return;
+            const sw = Math.min(7, 1.2 + e.pass_count * 0.9);
+            const eCol = e.progressive_count > 0 ? '#00e5ff' : col;
+            inner += `<line x1="${sx(u.x_m)}" y1="${sy(u.y_m)}" x2="${sx(v.x_m)}" y2="${sy(v.y_m)}" stroke="${eCol}" stroke-opacity="0.72" stroke-width="${sw}"/>`;
+        });
+
+        nodes.forEach(n => {
+            const r = Math.min(16, 6 + (n.touches || 1) * 1.1);
+            const isHub = n.role === team.network.primary_hub_role;
+            inner += `
+                <circle cx="${sx(n.x_m)}" cy="${sy(n.y_m)}" r="${r}" fill="#08090a" stroke="${isHub ? '#ffffff' : col}" stroke-width="${isHub ? 2.6 : 1.8}"/>
+                <text x="${sx(n.x_m)}" y="${sy(n.y_m) + 3}" text-anchor="middle" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700">${esc(n.role)}</text>
+            `;
+        });
+        if (cap) cap.textContent = `${team.team_name} Passing Network | Hub: ${team.network.primary_hub_role} | Density: ${team.network.network_density} | Cyan edges = progressive passes`;
+    } else if (mode === 'shape_atk') {
+        const drawTeamShape = (team, col, flip) => {
+            const nodes = team.network.nodes || [];
+            if (!nodes.length) return;
+            const xs = nodes.map(n => n.x_m);
+            const ys = nodes.map(n => n.y_m);
+            const xMin = Math.min(...xs), xMax = Math.max(...xs);
+            const yMin = Math.min(...ys), yMax = Math.max(...ys);
+            inner += `<rect x="${sx(xMin)}" y="${sy(yMin)}" width="${Math.max(8, sx(xMax - xMin))}" height="${Math.max(8, sy(yMax - yMin))}" fill="${col}" fill-opacity="0.10" stroke="${col}" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+            nodes.forEach(n => {
+                inner += `<circle cx="${sx(n.x_m)}" cy="${sy(n.y_m)}" r="6" fill="${col}" fill-opacity="0.85"/><text x="${sx(n.x_m)}" y="${sy(n.y_m) - 8}" text-anchor="middle" fill="${col}" font-family="JetBrains Mono" font-size="8">${esc(n.role)}</text>`;
+            });
+        };
+        drawTeamShape(res.team_a, '#00ff66', false);
+        drawTeamShape(res.team_b, '#ffaa00', true);
+        if (cap) cap.textContent = `Attack Shapes: ${res.team_a.team_name} ${res.team_a.attack_shape.formation} (${res.team_a.attack_shape.width_m}m W) vs ${res.team_b.team_name} ${res.team_b.attack_shape.formation} (${res.team_b.attack_shape.width_m}m W)`;
+    } else {
+        const drawDef = (team, col) => {
+            const lineX = team.team_id === 1 ? team.defense_shape.defensive_line_height_m : (105.0 - team.defense_shape.defensive_line_height_m);
+            inner += `<line x1="${sx(lineX)}" y1="8" x2="${sx(lineX)}" y2="332" stroke="${col}" stroke-width="2" stroke-dasharray="6 3"/>`;
+            (team.network.nodes || []).forEach(n => {
+                inner += `<circle cx="${sx(n.x_m)}" cy="${sy(n.y_m)}" r="5.5" fill="#08090a" stroke="${col}" stroke-width="2"/>`;
+            });
+        };
+        drawDef(res.team_a, '#00ff66');
+        drawDef(res.team_b, '#ffaa00');
+        if (cap) cap.textContent = `Defensive Lines: ${res.team_a.team_name} ${res.team_a.defense_shape.block_type} (${res.team_a.defense_shape.exposed_channels_count} gap alerts) | ${res.team_b.team_name} ${res.team_b.defense_shape.block_type} (${res.team_b.defense_shape.exposed_channels_count} gap alerts)`;
+    }
+
+    svg.innerHTML = inner;
 }

@@ -16,7 +16,7 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
-  PROJECT_PACKAGES: "api data rag eval serving tests"
+  PROJECT_PACKAGES: "api data rag eval serving vision tests"
   MODEL_MODULES: "models/mlflow_config.py models/mlflow_bootstrap.py models/upload_slm_hf.py models/train_gnn.py models/tune_gnn.py models/export_gnn.py models/export_slm.py models/finetune_unsloth.py models/gnn_models.py models/tea_gnn.py models/explain_match.py models/plotting.py models/train_traditional.py models/tune_models.py models/llm_providers"
 
 jobs:
@@ -60,7 +60,7 @@ jobs:
           cache: "pip"
 
       - name: Install Pylint
-        run: python -m pip install --upgrade pip "pylint>=3.0.0" pyyaml pydantic
+        run: python -m pip install --upgrade pip "pylint>=3.0.0" pyyaml "pydantic[email]" email-validator greenlet "sqlalchemy[asyncio]"
 
       - name: Run Pylint Across Project Packages
         run: |
@@ -129,7 +129,7 @@ jobs:
                       yaml.safe_load(yf)
 
           # Validate AST of all project Python files
-          packages = ["api", "data", "rag", "eval", "serving"]
+          packages = ["api", "data", "rag", "eval", "serving", "vision"]
           py_files = []
           for pkg in packages:
               py_files.extend((root / pkg).rglob("*.py"))
@@ -164,7 +164,7 @@ jobs:
 
       - name: Install Test & Validation Dependencies
         run: |
-          python -m pip install --upgrade pip pytest pyyaml pydantic pydantic-settings fastapi httpx numpy pandas scikit-learn mlflow "python-jose[cryptography]" bcrypt sqlalchemy asyncpg alembic
+          python -m pip install --upgrade pip pytest pyyaml "pydantic[email]" email-validator pydantic-settings fastapi httpx numpy pandas scikit-learn mlflow "python-jose[cryptography]" bcrypt "sqlalchemy[asyncio]" greenlet asyncpg alembic python-multipart python-dotenv neo4j openai
 
       - name: Bytecode Compile All Project Modules
         run: |

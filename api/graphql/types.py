@@ -183,3 +183,36 @@ class ScoutResult:
     candidates: List[ScoutCandidate] = strawberry.field(default_factory=list)
     notes: List[str] = strawberry.field(default_factory=list)
     error: Optional[str] = None
+
+
+# ── Tactical Camera Vision types ──────────────────────────────────────────────
+
+@strawberry.type
+class VisionJobItem:
+    job_id: str
+    video_id: str
+    status: str
+    progress_pct: int = 0
+    stage_name: str = ""
+    started_at: str = ""
+    duration_s: float = 0.0
+
+
+@strawberry.type
+class VisionJobReport:
+    job_id: str
+    video_id: str
+    status: str
+    stage_index: int
+    stage_name: str
+    progress_pct: int
+    processed_frames: int
+    total_frames: int
+    current_window: int
+    total_windows: int
+    fps_throughput: float
+    detector_used: Optional[str] = None
+    slm_tactical_report: Optional[str] = None
+    annotated_video_url: Optional[str] = None
+    summary: Optional[JSON] = None
+    error: Optional[str] = None

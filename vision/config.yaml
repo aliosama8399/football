@@ -1,0 +1,77 @@
+# =============================================================================
+# Tactical Camera Match Summary & Team Network Analysis Configuration
+# =============================================================================
+
+pitch:
+  length_m: 105.0
+  width_m: 68.0
+  penalty_area_length_m: 16.5
+  penalty_area_width_m: 40.3
+
+scene_gate:
+  min_green_ratio: 0.25
+  min_players: 6
+  cut_hist_corr: 0.68
+  min_clip_frames: 6
+
+inference:
+  # GTX 1660 Ti (Turing) cu126 produces NaN YOLO boxes under FP16/quantize=16
+  fp16: false
+  imgsz: 960
+  conf_player: 0.22
+  track_low_conf: 0.10
+  person_dedup_iou: 0.60
+  max_coast_frames: 4
+  bbox_ema_alpha: 0.45
+  conf_ball: 0.15
+  iou_nms: 0.50
+  keypoint_stride: 3
+  keypoint_conf: 0.45
+  homography_ema_alpha: 0.25
+  max_ball_interp_frames: 15
+  default_frame_stride: 2
+  default_max_frames: 450
+
+streaming:
+  window_size_frames: 360
+  period_bucket_sec: 900.0
+  tactical_target_hz: 5.0
+  fast_target_hz: 3.0
+
+pitch_filter:
+  player_margin_x_m: 1.0
+  player_margin_y_m: 0.9
+  gk_goal_mouth_margin_x_m: 1.8
+  ball_margin_x_m: 1.5
+  ball_margin_y_m: 1.5
+  border_turf_zone_m: 2.0
+  min_foot_green_ratio: 0.08
+  foot_turf_radius_px: 16
+
+possession_and_passes:
+  possession_radius_m: 2.8
+  possession_confirm_frames: 3
+  min_pass_dist_m: 3.0
+  progressive_gain_m: 10.0
+  passing_lane_block_m: 1.6
+
+tactical_shape:
+  exposed_gap_m: 16.0
+  pressing_radius_m: 5.0
+  high_press_line_m: 44.0
+  low_block_line_m: 28.0
+  counter_window_sec: 4.0
+
+models:
+  weights_dir: "models/weights/vision"
+  football_yolo11m:
+    repo_id: "martinjolif/yolo-football-player-detection"
+    filename: "yolo-football-player-detection.pt"
+  nafie_soccernet:
+    url: "https://raw.githubusercontent.com/Mostafa-Nafie/Football-Object-Detection/main/weights/best.pt"
+    filename: "nafie_soccernet_yolov8m.pt"
+  pitch_keypoints:
+    repo_id: "martinjolif/yolo-football-pitch-detection"
+    filename: "yolo-football-pitch-detection.pt"
+  coco_baseline:
+    weights_name: "yolo11n.pt"

@@ -96,3 +96,10 @@ yarl==1.24.5
 alembic==1.18.5
 prometheus-client>=0.20.0
 bentoml>=1.2.0
+opencv-python-headless>=4.10.0
+supervision>=0.25.0
+pydeprecate>=0.9
+polars>=0.20.0
+lap>=0.5.12
+ultralytics>=8.3.0
+imageio-ffmpeg>=0.5.1

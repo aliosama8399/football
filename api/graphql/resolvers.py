@@ -6,7 +6,7 @@ from api.graphql.types import (TeamNode, MatchRelation, Best11Entry,
                                Best11Sub, Best11Result, Best11Season,
                                Best11H2H, KBBundle, KBAnswer, KBSource,
                                ScoutResult, ScoutCandidate, ScoutStats,
-                               ScoutTransfer)
+                               ScoutTransfer, VisionJobItem, VisionJobReport)
 from api.graph_db import get_graph_db
 from api.repositories.graph_repo import TeamGraphRepository
 from data._config import resolve_default_player_season
@@ -265,4 +265,55 @@ class Query:
             provider=answer.provider,
             error=answer.error,
             sources=_kb_sources([s.to_json() for s in answer.bundle.sources]),
+        )
+
+    # ── Tactical Camera Vision ────────────────────────────────────────────────
+
+    @strawberry.field
+    async def vision_jobs(self, limit: int = 20) -> List[VisionJobItem]:
+        """List recent tactical camera vision analysis jobs."""
+        from api.dependencies import get_vision_api_service
+
+        rows = await asyncio.to_thread(get_vision_api_service().list_jobs, max(1, min(100, limit)))
+        return [
+            VisionJobItem(
+                job_id=str(r.get("job_id", "")),
+                video_id=str(r.get("video_id", "")),
+                status=str(r.get("status", "UNKNOWN")),
+                progress_pct=int(r.get("progress_pct", 0) or 0),
+                stage_name=str(r.get("stage_name", "")),
+                started_at=str(r.get("started_at", "")),
+                duration_s=float(r.get("duration_s", 0.0) or 0.0),
+            )
+            for r in rows
+        ]
+
+    @strawberry.field
+    async def vision_job(self, job_id: str) -> Optional[VisionJobReport]:
+        """Fetch full tactical camera vision job status and report summary."""
+        from api.dependencies import get_vision_api_service
+
+        try:
+            st = await asyncio.to_thread(get_vision_api_service().get_job_status, job_id)
+        except FileNotFoundError:
+            return None
+
+        res = st.result
+        return VisionJobReport(
+            job_id=st.job_id,
+            video_id=st.video_id,
+            status=st.status,
+            stage_index=st.stage_index,
+            stage_name=st.stage_name,
+            progress_pct=st.progress_pct,
+            processed_frames=st.processed_frames,
+            total_frames=st.total_frames,
+            current_window=st.current_window,
+            total_windows=st.total_windows,
+            fps_throughput=st.fps_throughput,
+            detector_used=res.scene_summary.detector_used if res else None,
+            slm_tactical_report=res.slm_tactical_report if res else None,
+            annotated_video_url=res.annotated_video_url if res else None,
+            summary=res.model_dump() if res else None,
+            error=st.error,
         )

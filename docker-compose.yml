@@ -50,6 +50,7 @@ services:
       - ./api:/app/api
       - ./monitoring:/app/monitoring
       - ./serving:/app/serving
+      - ./vision:/app/vision
       - ./data:/app/data
       - ./eval:/app/eval
     depends_on:
@@ -96,6 +97,7 @@ services:
       - ./api:/app/api
       - ./monitoring:/app/monitoring
       - ./serving:/app/serving
+      - ./vision:/app/vision
       - ./data:/app/data
       - ./eval:/app/eval
       - ./mlruns:/app/mlruns
@@ -155,6 +157,7 @@ services:
       - ./rag:/app/rag
       - ./mlruns:/app/mlruns
       - ./api:/app/api
+      - ./vision:/app/vision
     command: [ "python", "data/auto_scrape_and_eval.py", "--interval-hours", "24", "--judge", "heuristic" ]
     healthcheck:
       disable: true
@@ -374,6 +377,7 @@ services:
       - ./monitoring:/workspace/monitoring
       - ./mlruns:/workspace/mlruns
       - ./api:/workspace/api
+      - ./vision:/workspace/vision
     command:
       - bash
       - -c

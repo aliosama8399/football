@@ -30,7 +30,8 @@ from api.routes import (
     kb_router,
     best11_router,
     scout_router,
-    jobs_router
+    jobs_router,
+    vision_router
 )
 from api.routes.jobs import _verify_supervisor_or_internal
 from api.services.job_runner import job_manager
@@ -223,6 +224,7 @@ app.include_router(kb_router, prefix="/api/v1")
 app.include_router(best11_router, prefix="/api/v1")
 app.include_router(scout_router, prefix="/api/v1")
 app.include_router(jobs_router, prefix="/api/v1")
+app.include_router(vision_router, prefix="/api/v1")
 
 # Mount Strawberry GraphQL endpoint
 graphql_app = GraphQLRouter(schema)
