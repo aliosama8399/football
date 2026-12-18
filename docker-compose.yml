@@ -26,6 +26,9 @@ services:
     profiles: [ "fastapi-standalone" ]
     container_name: football-api
     gpus: all # requires nvidia-container-toolkit
+    env_file:
+      - path: .env
+        required: false
     environment:
       POSTGRES_DSN: postgresql://postgres:123@postgres:5432/football_rag
       NEO4J_URI: bolt://neo4j:7687
@@ -40,6 +43,11 @@ services:
       VECTOR_PROVIDER: pgvector
       AUTO_SCHEDULER_ENABLED: "true"
       AUTO_SCHEDULER_INTERVAL_HOURS: "24"
+      LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-true}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-${LANGFUSE_HOST:-https://cloud.langfuse.com}}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     entrypoint: [ "/usr/bin/tini", "--", "/bin/bash", "-c", "sed 's/\\r$//' /app/entrypoint.sh | /bin/bash -s -- \"$@\"", "--" ]
@@ -72,6 +80,9 @@ services:
     gpus: all # requires nvidia-container-toolkit for CUDAExecutionProvider & PyG GNN
     ports:
       - "8001:8001"
+    env_file:
+      - path: .env
+        required: false
     environment:
       POSTGRES_DSN: postgresql://postgres:123@postgres:5432/football_rag
       NEO4J_URI: bolt://neo4j:7687
@@ -87,6 +98,11 @@ services:
       AUTO_SCHEDULER_ENABLED: "true"
       AUTO_SCHEDULER_INTERVAL_HOURS: "24"
       PYTHONUNBUFFERED: "1"
+      LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-true}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-${LANGFUSE_HOST:-https://cloud.langfuse.com}}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     entrypoint: [ "/usr/bin/tini", "--", "/bin/bash", "-c", "sed 's/\\r$//' /app/entrypoint.sh | /bin/bash -s -- \"$@\"", "--" ]
@@ -145,7 +161,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse:3000}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-${LANGFUSE_HOST:-https://cloud.langfuse.com}}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     entrypoint: [ "/usr/bin/tini", "--" ]
@@ -367,7 +384,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse:3000}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-${LANGFUSE_HOST:-https://cloud.langfuse.com}}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}}
     volumes:
       - ./data/dags:/opt/airflow/dags
       - ./data:/workspace/data

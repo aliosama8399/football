@@ -1,119 +1,411 @@
 # ⚽ Football Analysis Platform — Technical Book & Architecture Manual
 
-> **A complete, annotated technical guide to the architecture, business logic, design patterns,
-> mathematical models, live in-match engine, and core code implementations of the Football RAG + GNN SaaS system.**
+> **A complete, annotated engineering manual covering the C4 Architecture Model, tools & libraries with real code snippets, Tactical Camera Computer Vision & 90-Minute Streaming Networks, TEA-GNN + Live Poisson Conditioning, Hybrid Dual-RAG, Enterprise SaaS, MLOps & Langfuse Cloud Observability.**
 >
 > **Repository:** `aliosama8399/football-analysis`  
-> **Version:** 2.0 (Live In-Match Module Included)
+> **Version:** 3.0 (C4 Architecture, Tactical Camera CV, Enterprise SaaS, 6 GB GPU Serving & Langfuse Cloud)
 
 ---
 
 ## Table of Contents
 
-1. [System Overview & High-Level Architecture](#1-system-overview--high-level-architecture)
-2. [Technology Stack & Core Dependencies](#2-technology-stack--core-dependencies)
-3. [Data Pipeline & Preprocessing Engine](#3-data-pipeline--preprocessing-engine)
-   - 3.1 [Data Sources & Collectors](#31-data-sources--collectors)
+1. [C4 Architecture Model (Levels 1 to 4)](#1-c4-architecture-model-levels-1-to-4)
+   - 1.1 [Level 1 — System Context Diagram](#11-level-1-system-context-diagram)
+   - 1.2 [Level 2 — Container Diagram](#12-level-2-container-diagram)
+   - 1.3 [Level 3 — Component Diagram](#13-level-3-component-diagram)
+   - 1.4 [Level 4 — Code & SOLID Class Diagram](#14-level-4-code-solid-class-diagram)
+2. [Tools, Libraries & Stack — Explained with Code Snippets](#2-tools-libraries-stack-explained-with-code-snippets)
+   - 2.1 [Computer Vision, Tracking & Pitch Geometry](#21-computer-vision-tracking-pitch-geometry)
+   - 2.2 [Graph Deep Learning, ONNX & Adaptive Serving](#22-graph-deep-learning-onnx-adaptive-serving)
+   - 2.3 [Small Language Model Fine-Tuning & 6 GB VRAM Serving](#23-small-language-model-fine-tuning-6-gb-vram-serving)
+   - 2.4 [Hybrid Knowledge Graph & Dense/Lexical Vector Retrieval](#24-hybrid-knowledge-graph-dense-lexical-vector-retrieval)
+   - 2.5 [Web API, GraphQL, Async ORM & Security](#25-web-api-graphql-async-orm-security)
+   - 2.6 [Observability, Evaluation, MLOps & CI/CD](#26-observability-evaluation-mlops-cicd)
+3. [Data Pipeline & Preprocessing Engine](#3-data-pipeline-preprocessing-engine)
+   - 3.1 [Data Sources & Collectors](#31-data-sources-collectors)
    - 3.2 [Team Name Standardization Registry](#32-team-name-standardization-registry)
-   - 3.3 [Feature Engineering & Memory-Safe Preprocessing](#33-feature-engineering--memory-safe-preprocessing)
-4. [Graph Construction — FootballGraphBuilder](#4-graph-construction--footballgraphbuilder)
-5. [Machine Learning & GNN Architectures](#5-machine-learning--gnn-architectures)
+   - 3.3 [Feature Engineering & Memory-Safe Preprocessing](#33-feature-engineering-memory-safe-preprocessing)
+4. [Graph Construction — FootballGraphBuilder](#4-graph-construction-footballgraphbuilder)
+5. [Machine Learning & GNN Architectures](#5-machine-learning-gnn-architectures)
    - 5.1 [Edge Classification Formulation](#51-edge-classification-formulation)
    - 5.2 [Shared EdgeClassifier MLP Head](#52-shared-edgeclassifier-mlp-head)
-   - 5.3 [Baseline GNN Architectures](#53-baseline-gnn-architectures)
-   - 5.4 [The Novel Architecture: TEA-GNN](#54-the-novel-architecture-tea-gnn)
-   - 5.5 [Model Architectural Comparison](#55-model-architectural-comparison)
-6. [Live In-Match Prediction Module (New)](#6-live-in-match-prediction-module-new)
-   - 6.1 [Module Architecture & Data Flow](#61-module-architecture--data-flow)
-   - 6.2 [Pure-Math Engine: Poisson Inversion & Conditioning](#62-pure-math-engine-poisson-inversion--conditioning)
-   - 6.3 [Live Pace Multipliers & Driver Extraction](#63-live-pace-multipliers--driver-extraction)
-   - 6.4 [Live Prediction Service](#64-live-prediction-service)
-   - 6.5 [REST API Endpoint & Schemas](#65-rest-api-endpoint--schemas)
-7. [RAG System & Two-Expert Architecture](#7-rag-system--two-expert-architecture)
-   - 7.1 [FootballRAGSystem Orchestrator](#71-footballragsystem-orchestrator)
-   - 7.2 [The Two-Expert Ensemble Design](#72-the-two-expert-ensemble-design)
-8. [Knowledge Graph & Vector Providers](#8-knowledge-graph--vector-providers)
-   - 8.1 [Knowledge Graph Providers (Neo4j & Postgres)](#81-knowledge-graph-providers-neo4j--postgres)
-   - 8.2 [Vector Provider (FAISS + MiniLM)](#82-vector-provider-faiss--minilm)
-9. [LLM Providers & Extensible Registry](#9-llm-providers--extensible-registry)
-10. [API Infrastructure & Asynchronous Bridge](#10-api-infrastructure--asynchronous-bridge)
-    - 10.1 [Application Lifespan & Bootstrap](#101-application-lifespan--bootstrap)
-    - 10.2 [Dependency Injection Container](#102-dependency-injection-container)
-    - 10.3 [AsyncRAGWrapper Thread-Pool Bridge](#103-asyncragwrapper-thread-pool-bridge)
-    - 10.4 [JWT Authentication & Guard Dependencies](#104-jwt-authentication--guard-dependencies)
-11. [Business Logic & Service Layer](#11-business-logic--service-layer)
-    - 11.1 [PredictionService](#111-predictionservice)
-    - 11.2 [ChatService & Conversational Memory](#112-chatservice--conversational-memory)
-    - 11.3 [SupervisorService & Feature-Complete Match Ingestion](#113-supervisorservice--feature-complete-match-ingestion)
-12. [Repositories & Data Access Layer](#12-repositories--data-access-layer)
-    - 12.1 [ChatRepository & FeedbackRepository](#121-chatrepository--feedbackrepository)
-    - 12.2 [ScoutRepository & Multi-Provider Player Scouting](#122-scoutrepository--multi-provider-player-scouting)
-13. [Database Schema & Migrations](#13-database-schema--migrations)
-14. [Design Patterns & Engineering Principles](#14-design-patterns--engineering-principles)
-15. [Concurrency, Performance & Gotchas](#15-concurrency-performance--gotchas)
+   - 5.3 [The Novel Architecture: TEA-GNN](#53-the-novel-architecture-tea-gnn)
+   - 5.4 [Model Architectural Comparison](#54-model-architectural-comparison)
+6. [Live In-Match Prediction Module](#6-live-in-match-prediction-module)
+   - 6.1 [Module Architecture & Data Flow](#61-module-architecture-data-flow)
+   - 6.2 [Pure-Math Engine: Poisson Inversion & Conditioning](#62-pure-math-engine-poisson-inversion-conditioning)
+   - 6.3 [Live Pace Multipliers & Logistic Blending](#63-live-pace-multipliers-logistic-blending)
+7. [RAG System & Two-Expert Orchestrator](#7-rag-system-two-expert-orchestrator)
+8. [Knowledge Graph & Vector Providers](#8-knowledge-graph-vector-providers)
+9. [Extensible LLM Provider Registry](#9-extensible-llm-provider-registry)
+10. [API Infrastructure, Async Bridge & Auth](#10-api-infrastructure-async-bridge-auth)
+11. [Business Logic & Repository Layer](#11-business-logic-repository-layer)
+12. [Tactical Camera Computer Vision & 90-Minute Streaming Engine](#12-tactical-camera-computer-vision-90-minute-streaming-engine)
+    - 12.1 [Bounded-RAM Rolling-Window Architecture & Presets](#121-bounded-ram-rolling-window-architecture-presets)
+    - 12.2 [Pretrained Football Detectors, Tracking & COCO Comparison](#122-pretrained-football-detectors-tracking-coco-comparison)
+    - 12.3 [32-Keypoint Pitch Homography & Off-Pitch Sideline Filtering](#123-32-keypoint-pitch-homography-off-pitch-sideline-filtering)
+    - 12.4 [Hybrid Team Kit Extraction, Passing Networks & Half-Time Normalization](#124-hybrid-team-kit-extraction-passing-networks-half-time-normalization)
+    - 12.5 [Comparative Rule Engine, Single-Pass Video & Sequential SLM Handoff](#125-comparative-rule-engine-single-pass-video-sequential-slm-handoff)
+13. [Enterprise SaaS Cockpit, Simulator, Scouting & Scrollable HUD](#13-enterprise-saas-cockpit-simulator-scouting-scrollable-hud)
+14. [Observability, Langfuse Cloud v3, MLOps & GitHub Actions CI/CD](#14-observability-langfuse-cloud-v3-mlops-cicd)
+15. [Design Patterns & SOLID Principles](#15-design-patterns-solid-principles)
+16. [Concurrency, 6 GB VRAM Budget & Production Gotchas](#16-concurrency-6-gb-vram-budget-production-gotchas)
 
 ---
 
-## 1. System Overview & High-Level Architecture
+## 1. C4 Architecture Model (Levels 1 to 4)
 
-The Football Analysis SaaS Platform predicts pre-match and live in-match football outcomes while serving tactical explanations through a two-expert system:
-- **Expert 1 (Quantitative GNN / Math Engine):** TEA-GNN pre-match probabilities + Poisson-conditioned live math engine.
-- **Expert 2 (Qualitative Fine-Tuned LLM):** Qwen3/SmolLM2 fine-tuned model providing grounded, coach-actionable tactical explanations.
+Before diving into individual modules and code, the four C4 views below map the entire platform from high-level external actors down to runtime containers, internal components, and SOLID class contracts.
 
+### 1.1 Level 1 — System Context Diagram
+
+Shows **who uses the platform** and **which external systems** it integrates with.
+
+```mermaid
+flowchart TB
+    Analyst["Coach / Tactical Analyst (Web Cockpit User)"]
+    Scout["Club Scout & B2B API Client (REST / X-API-Key / GraphQL)"]
+    Supervisor["MLOps Supervisor (Approvals & Pipeline Control)"]
+
+    Platform["Football Tactical Intelligence Platform (GNN + CV Vision + Hybrid RAG + SLM)"]
+
+    MatchFeeds["External Football Data (football-data.co.uk / Understat / FBRef / API-Football / Open-Meteo)"]
+    HFHub["Hugging Face Hub (YOLO Football Weights & Champion Qwen3-0.6B SLM)"]
+    LangfuseCloud["Langfuse Cloud (cloud.langfuse.com OpenTelemetry Traces)"]
+    GitHubCI["GitHub Actions CI/CD (Ruff / Pylint / Flynt / Pytest)"]
+
+    Analyst -->|"Uploads match video, inspects passing networks & predictions"| Platform
+    Scout -->|"Queries Best XI, Scouting & B2B endpoints"| Platform
+    Supervisor -->|"Approves submissions, triggers retraining & shadow evals"| Platform
+
+    Platform -->|"Scrapes fixtures, xG, weather & squad stats"| MatchFeeds
+    Platform -->|"Downloads CV checkpoints & pushes Champion SLM"| HFHub
+    Platform -->|"Streams traced spans & RAG evaluation scores"| LangfuseCloud
+    GitHubCI -->|"Validates code quality, AST & unit suites"| Platform
 ```
-                      ┌──────────────────────────────────────────┐
-                      │              CLIENT REQUEST              │
-                      └────────────────────┬─────────────────────┘
-                                           │
-                                           ▼
-                      ┌──────────────────────────────────────────┐
-                      │            API ROUTER LAYER              │
-                      │  FastAPI (REST) / Strawberry (GraphQL)   │
-                      └────────────────────┬─────────────────────┘
-                                           │
-                                           ▼
-                      ┌──────────────────────────────────────────┐
-                      │            SERVICE LAYER                 │
-                      │ PredictionService │ LivePredictionService│
-                      │ ChatService       │ SupervisorService    │
-                      └──────────┬──────────────────────┬────────┘
-                                 │                      │
-                                 ▼                      ▼
-┌──────────────────────────────────────────┐  ┌──────────────────────────────────┐
-│             ASYNC RAG WRAPPER            │  │          REPOSITORIES            │
-│       ThreadPoolExecutor (4 Workers)     │  │ UserRepo / ChatRepo / ScoutRepo  │
-└────────────────────┬─────────────────────┘  └─────────────────┬────────────────┘
-                     │                                          │
-                     ▼                                          ▼
-┌──────────────────────────────────────────┐  ┌──────────────────────────────────┐
-│          FOOTBALL RAG SYSTEM             │  │        RELATIONAL DATABASE       │
-│  - Neo4j / Postgres KG Provider          │  │     PostgreSQL + asyncpg ORM     │
-│  - FAISS Vector Store (MiniLM-L6-v2)     │  └──────────────────────────────────┘
-│  - GNN Prediction Provider (TEA-GNN)     │
-│  - Live Adjustment Engine (Poisson)      │
-│  - Pluggable LLM Provider Registry       │
-└──────────────────────────────────────────┘
+
+### 1.2 Level 2 — Container Diagram
+
+Shows the **deployable runtime containers** orchestrated inside `docker-compose.yml` alongside local GPU/disk stores and cloud observability.
+
+```mermaid
+flowchart TB
+    UserBrowser["Tactical Cockpit SPA (Chrome/Edge Browser: Vanilla JS, 2D Canvas, H.264 Player, Scrollable Sidebar)"]
+
+    subgraph DockerStack["Docker Compose Runtime Stack (Single 6 GB GPU Host)"]
+        Bento["football-bento (BentoML + FastAPI + Strawberry GraphQL on :8001)"]
+        VLLM["football-vllm (vLLM OpenAI Sidecar on :8356 serving Qwen3-0.6B)"]
+        Postgres["football-postgres (PostgreSQL 16 + pgvector HNSW + ORM + KG on :5432)"]
+        Neo4j["football-neo4j (Neo4j 5 Community Property Graph on :7687)"]
+        MLflow["football-mlflow (MLflow 3.16 Tracking & Model Registry on :5000)"]
+        Airflow["football-airflow (Airflow 2.10 Webserver & Scheduler on :8080)"]
+        PromGraf["Prometheus + Grafana (:9090 / :3000 Drift & Latency Dashboards)"]
+        Artifacts["Shared Volume Stores (FAISS Index, Visiontrajectories .jsonl.gz, H.264 MP4)"]
+    end
+
+    LangfuseExt["Langfuse Cloud (EU/US Trace Storage)"]
+
+    UserBrowser -->|"REST / SSE / GraphQL / HTTP 206 Video Range"| Bento
+    Bento -->|"OpenAI /v1 inference after CV VRAM flush"| VLLM
+    Bento -->|"Async ORM, pgvector cosine search & SQL KG"| Postgres
+    Bento -->|"Cypher team & head-to-head queries"| Neo4j
+    Bento -->|"Reads/writes videos, trajectories & FAISS"| Artifacts
+    Bento -->|"Exports OpenTelemetry spans & scores"| LangfuseExt
+    Bento -->|"Exposes /metrics Gauges"| PromGraf
+    Airflow -->|"Triggers scrape, retrain, eval & hot-reload"| Bento
+    Airflow -->|"Logs runs & promotes Champion models"| MLflow
+```
+
+### 1.3 Level 3 — Component Diagram
+
+Zooms inside **`football-bento`** to show the four internal tiers: API/Security, Application/Domain Services, Two-Expert Hybrid RAG, and the 7-Stage Tactical Vision Engine.
+
+```mermaid
+flowchart TB
+    subgraph APILayer["API, GraphQL & Security Layer (api/)"]
+        Routers["FastAPI Routers (predictions, live, chat SSE, vision, best11, scout, jobs, auth)"]
+        GQL["Strawberry GraphQL (teamProfile, leagueTeams, best11, scout, visionJobs)"]
+        Middleware["Enterprise Middleware (SaaSTenantManager fk_live_ Quotas & OWASP Headers)"]
+    end
+
+    subgraph ServiceLayer["Application & Domain Services (api/services/)"]
+        PredSvc["PredictionService & LivePredictionService (Poisson Engine)"]
+        ChatSvc["ChatService (SSE + 6-turn Memory) & TacticalSimulatorService"]
+        ScoutSvc["Best11ApiService, ScoutApiService & ShadowModelService"]
+        VisionApi["VisionApiService -> TacticalVisionService (Bounded-RAM Windows)"]
+    end
+
+    subgraph RAGLayer["Two-Expert Orchestrator & Hybrid RAG (rag/ & eval/)"]
+        Orch["FootballRAGSystem & KnowledgeBase Facade"]
+        GNNProv["ONNXPredictionProvider (CUDA) / GNNPredictionProvider (TEA-GNN)"]
+        KGs["Neo4jProvider / PostgreSQLProvider (Team & Match KG)"]
+        Vectors["PgVectorProvider / FAISSProvider + BM25 RRF + CrossEncoder"]
+        LLMs["LLM_REGISTRY (vLLM, ONNX GenAI, Ollama, OpenAI, Gemini, HF)"]
+        LFClient["Langfuse Client (EU/US Auto-Region trace_step & flush_traces)"]
+    end
+
+    subgraph VisionEngine["7-Stage Tactical Camera Vision Engine (vision/)"]
+        SceneGate["1. SceneAndCameraGate (Green Pitch Ratio & Histogram Cut Reset)"]
+        DetTrack["2. FootballDetectorTracker (YOLO + ByteTrack + On-Pitch Ball Select)"]
+        Homog["3. PitchHomographyMapper (32-Keypoint RANSAC + Sideline Manager/Ball Filter)"]
+        TeamExt["4. HybridTeamExtractor (HSV Grass Mask + CIE-LAB cv2.kmeans + Clip Lock)"]
+        NetShape["5. Possession, Delaunay+MST Networks, Half-Time Swap & Comparative Rules"]
+        VidSLM["6-7. Single-Pass H.264 Streamer & CUDA Flush -> Sequential SLM Synthesis"]
+    end
+
+    Routers --> Middleware --> PredSvc
+    Routers --> ChatSvc
+    Routers --> VisionApi
+    GQL --> ScoutSvc
+    GQL --> VisionApi
+
+    PredSvc --> Orch
+    ChatSvc --> Orch
+    Orch --> GNNProv
+    Orch --> KGs
+    Orch --> Vectors
+    Orch --> LLMs
+    Orch --> LFClient
+
+    VisionApi --> SceneGate --> DetTrack --> Homog --> TeamExt --> NetShape --> VidSLM
+    VidSLM --> LFClient
+    VidSLM --> Orch
+```
+
+### 1.4 Level 4 — Code & SOLID Class Diagram
+
+Shows key abstractions (`ABC` contracts), domain facades, repositories, and concrete providers across Vision and RAG.
+
+```mermaid
+classDiagram
+    class BaseDetectorProvider {
+        <<interface>>
+        +detect_and_track(frame_bgr, is_new_clip)
+        +release()
+    }
+    class FootballDetectorTracker {
+        +model_key: str
+        +last_ball_candidates: list
+        +detect_raw_batch(frames_bgr)
+        +track_from_raw(res, is_new_clip)
+        +select_on_pitch_ball(H, margin_x_m, margin_y_m)
+    }
+    class BaseHomographyProvider {
+        <<interface>>
+        +get_homography(frame_bgr, frame_idx, clip_id)
+        +release()
+    }
+    class PitchHomographyMapper {
+        +is_point_on_pitch(H, px_xy, margin_x_m, margin_y_m) bool
+        +is_foot_on_turf(frame_bgr, px_xy, radius_px) bool
+        +smooth_keypoint_homography(H_new, shape)
+    }
+    class VisionApiService {
+        +repository: VisionRepository
+        +domain: TacticalVisionService
+        +save_uploaded_video(filename, stream)
+        +start_analysis_job(req)
+        +cancel_job(job_id)
+    }
+    class TacticalVisionService {
+        +resolve_sampling_plan(req, src_fps, src_total)
+        +run_pipeline(ctx, video_path, req, rag_system)
+    }
+    class VisionRepository {
+        +save_upload_stream(filename, file_obj)
+        +append_window_telemetry(job_id, win_idx, frames, states)
+        +save_result(job_id, result)
+    }
+    class BaseKGProvider {
+        <<interface>>
+        +get_team_profile(team_name)
+        +get_head_to_head(team_a, team_b, limit)
+    }
+    class BaseVectorProvider {
+        <<interface>>
+        +search(query, k, filter_meta, as_of)
+    }
+    class BasePredictionProvider {
+        <<interface>>
+        +predict(home_team, away_team)
+    }
+    class BaseLLMProvider {
+        <<interface>>
+        +generate(prompt, system_prompt)
+    }
+    class FootballRAGSystem {
+        +kg: BaseKGProvider
+        +vector: BaseVectorProvider
+        +predictor: BasePredictionProvider
+        +llm: BaseLLMProvider
+        +query_with_context(question, as_of, teams)
+        +predict_match(home_team, away_team)
+    }
+
+    BaseDetectorProvider <|-- FootballDetectorTracker
+    BaseHomographyProvider <|-- PitchHomographyMapper
+    VisionApiService --> TacticalVisionService : orchestrates
+    VisionApiService --> VisionRepository : persists via
+    TacticalVisionService --> VisionRepository : streams windows to
+    TacticalVisionService --> BaseDetectorProvider : resolves factory
+    TacticalVisionService --> BaseHomographyProvider : calibrates pitch
+
+    BaseKGProvider <|-- Neo4jProvider
+    BaseKGProvider <|-- PostgreSQLProvider
+    BaseVectorProvider <|-- PgVectorProvider
+    BaseVectorProvider <|-- FAISSProvider
+    BasePredictionProvider <|-- ONNXPredictionProvider
+    BaseLLMProvider <|-- VllmProvider
+    FootballRAGSystem --> BaseKGProvider
+    FootballRAGSystem --> BaseVectorProvider
+    FootballRAGSystem --> BasePredictionProvider
+    FootballRAGSystem --> BaseLLMProvider
 ```
 
 ---
 
-## 2. Technology Stack & Core Dependencies
+## 2. Tools, Libraries & Stack — Explained with Code Snippets
 
-| Category | Technology | Version | Purpose |
-|---|---|---|---|
-| API Framework | FastAPI | 0.140.0 | High-performance ASGI REST engine |
-| GraphQL Layer | Strawberry-GraphQL | 0.323.2 | Schema-first GraphQL interface |
-| ORM & Drivers | SQLAlchemy + asyncpg | 2.0.51 / 0.31.0 | Asynchronous relational data access |
-| DB Migrations | Alembic | 1.18.5 | Version-controlled schema migrations |
-| Security | python-jose + bcrypt | 3.5.0 / 5.0.0 | JWT auth & 72-byte safe password hashing |
-| Graph Database | Neo4j Python Driver | 6.2.0 | Cypher graph queries for team/match topology |
-| Vector Store | FAISS (cpu) | 1.14.3 | Inner-product similarity search over embeddings |
-| Text Embeddings | Sentence-Transformers | 5.6.1 | `all-MiniLM-L6-v2` dense vector representations |
-| GNN Framework | PyTorch Geometric (PyG) | 2.8.0 | Temporal edge-attention graph deep learning |
-| Deep Learning | PyTorch | 2.13.0 | Core tensor operations and CUDA execution |
-| Traditional ML | scikit-learn / XGBoost | 1.9.0 | Tabular baseline models & scaling utilities |
-| Data Processing | pandas + numpy | 3.0.5 / 2.5.1 | Vectorized feature computation & statistics |
-| Local LLM | HuggingFace Transformers | 5.14.1 | Local Qwen3 / SmolLM2 fine-tuned model inference |
+Below is the complete engineering toolchain powering the platform (`pyproject.toml`, `Dockerfile`, and `.github/workflows/ci_cd.yml`), followed by real code snippets illustrating why each library was chosen and how it is integrated.
+
+| Layer | Tools & Libraries | Role in Platform |
+|---|---|---|
+| **Computer Vision & Geometry** | `ultralytics`, `supervision`, `opencv-python-headless`, `scipy`, `networkx`, `imageio-ffmpeg` | Pretrained Football YOLO detection, dual-backend ByteTrack, 32-keypoint RANSAC homography, off-pitch filtering, Delaunay+MST graphs, H.264 streaming |
+| **GNN & High-Speed Serving** | `torch`, `torch-geometric`, `onnxruntime-gpu`, `bentoml`, `pandas`, `scikit-learn` | TEA-GNN temporal edge-attention model, CUDA ONNX Runtime inference, adaptive request batching |
+| **Local SLM & Serving** | `unsloth`, `trl`, `peft`, `bitsandbytes`, `vllm`, `openai`, `onnxruntime-genai` | QLoRA 4-bit fine-tuning of `Qwen3-0.6B` on 6 GB VRAM, vLLM OpenAI-compatible sidecar, local CUDA ONNX GenAI fallback |
+| **Knowledge Graph & Vector RAG** | `neo4j`, `psycopg2`, `pgvector`, `faiss-cpu`, `sentence-transformers`, `rank-bm25` | Dual KG (Neo4j Cypher + Postgres SQL), HNSW cosine search (`<=>`), CPU-pinned MiniLM embeddings, BM25 + RRF fusion |
+| **Web, GraphQL & Auth** | `fastapi`, `strawberry-graphql`, `SQLAlchemy`, `asyncpg`, `alembic`, `python-jose`, `bcrypt` | Async ASGI REST + HTTP 206 streaming, GraphQL resolvers, schema migrations, JWT & 72-byte safe password hashing |
+| **Observability, MLOps & CI** | `langfuse`, `ragas`, `prometheus_client`, `mlflow`, `apache-airflow`, `dvc`, `ruff`, `pylint`, `flynt`, `pytest` | EU/US Cloud LLM tracing, RAG faithfullness, Prometheus/Grafana metrics, model registry, scheduled retraining, automated linting & tests |
+
+---
+
+### 2.1 Computer Vision, Tracking & Pitch Geometry
+
+- **`ultralytics` + `supervision`**: Runs batch GPU detection (`conf_player=0.22`, `fp16=False` to prevent Turing GTX 1660 Ti FP16 NaN bounding boxes) and seamlessly bridges `sv.ByteTrack` on host (`0.25.x`) or Ultralytics `BYTETracker` in container (`0.32.x`). Ranked ball candidates preserve alternatives when a high-confidence sideline spare ball appears outside the pitch.
+- **`opencv-python-headless`**: Computes 32-keypoint RANSAC perspective homographies, checks unclamped coordinates via `is_point_on_pitch()` and local HSV grass ratio via `is_foot_on_turf()` so sideline managers and ad-board circles are rejected before team clustering, and executes deterministic 2-cluster CIE-LAB jersey segmentation with `cv2.kmeans` (avoiding Windows OpenBLAS `threadpoolctl` crashes).
+
+```python
+# vision/pipeline/homography.py — Off-pitch detection & foot turf verification
+@staticmethod
+def is_point_on_pitch(
+    H: np.ndarray,
+    px_xy: Tuple[float, float],
+    margin_x_m: float = 1.0,
+    margin_y_m: float = 0.9,
+    allow_goal_mouth_x_m: Optional[float] = None,
+) -> Tuple[bool, Optional[Tuple[float, float]]]:
+    pt = np.array([[[float(px_xy[0]), float(px_xy[1])]]], dtype=np.float64)
+    xm, ym = [float(v) for v in cv2.perspectiveTransform(pt, H)[0, 0]]
+    if not (np.isfinite(xm) and np.isfinite(ym)):
+        return (False, None)
+    x_min, x_max = -margin_x_m, PITCH_LENGTH_M + margin_x_m
+    if allow_goal_mouth_x_m is not None and 28.5 <= ym <= 39.5:
+        x_min, x_max = -allow_goal_mouth_x_m, PITCH_LENGTH_M + allow_goal_mouth_x_m
+    if not (x_min <= xm <= x_max and -margin_y_m <= ym <= PITCH_WIDTH_M + margin_y_m):
+        return (False, None)
+    return (True, (round(float(np.clip(xm, 0.0, PITCH_LENGTH_M)), 3),
+                   round(float(np.clip(ym, 0.0, PITCH_WIDTH_M)), 3)))
+```
+
+- **`scipy` + `networkx`**: Uses `scipy.optimize.linear_sum_assignment` (Hungarian assignment) to align players into canonical tactical roles (`GK`, `LB`..`ST`), `scipy.spatial.Delaunay` + `ConvexHull` for team shape polygons, and `networkx.DiGraph` (`nx.degree_centrality`, `nx.betweenness_centrality`, `nx.density`, `minimum_spanning_tree`) for passing networks.
+- **`imageio-ffmpeg`**: Pipes raw annotated BGR frames directly into `ffmpeg` (`libx264`, `yuv420p`, `-movflags +faststart`) in a single streaming pass so full 90-minute videos stay H.264 browser-seekable without loading all frames into RAM.
+
+---
+
+### 2.2 Graph Deep Learning, ONNX & Adaptive Serving
+
+- **`torch` & `torch-geometric`**: Powers custom `MessagePassing` layers in `TEA_GNN_Model` (Section 5.3).
+- **`onnxruntime-gpu` (`CUDAExecutionProvider`) & `bentoml`**: Exports `TEA-GNN` to `tea_gnn.onnx` with dynamic query edges and exposes adaptive request batching in `serving/bentoml/service.py` while mounting the entire FastAPI app at `/`.
+
+```python
+# serving/bentoml/service.py — Unified BentoML + FastAPI adaptive batching
+@bentoml.asgi_app(fastapi_app, path="/")
+@bentoml.service(name="football_rag_service", traffic={"timeout": 300, "max_concurrency": 64})
+class FootballBentoService:
+    @bentoml.api(batchable=True, batch_dim=0)
+    def predict_match_batch(self, matchups: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+        provider = self.gnn_provider  # Prefers ONNXPredictionProvider (CUDA), falls back to PyG
+        if provider and provider._loaded:
+            batch_preds = provider.predict_batch(matchups)
+            return [{"match": m, "prediction": pred} for m, pred in zip(matchups, batch_preds)]
+        return [{"match": m, "prediction": None} for m in matchups]
+```
+
+---
+
+### 2.3 Small Language Model Fine-Tuning & 6 GB VRAM Serving
+
+- **`unsloth`, `trl` (`SFTTrainer`), `peft`, `bitsandbytes`**: Fine-tunes `unsloth/Qwen3-0.6B-unsloth-bnb-4bit` (`models/finetune_unsloth.py`) on GTX 1660 Ti (6 GB Turing `sm_75`) using native `fp16=True, bf16=False`, `adamw_8bit`, `use_gradient_checkpointing="unsloth"`, and `lora_dropout=0.0` for fused Triton QLoRA kernels without spilling to slow Windows shared GPU memory.
+- **`vllm` + `openai` (`VllmProvider`) + `onnxruntime-genai`**: Serves the fine-tuned Hugging Face champion (`aliosama8399/football-analysisN`) in the `vllm` container sidecar (`:8356 -> :8000`) via OpenAI-compatible HTTP calls, automatically clamping `max_tokens` if an input prompt approaches the 2048-token limit, with local `onnxruntime-genai` CUDA fallback.
+
+```python
+# models/llm_providers/vllm.py — vLLM OpenAI sidecar with automatic context safety
+class VllmProvider(BaseLLMProvider):
+    def __init__(self, model_name: str = "", api_url: str = "", **kwargs):
+        from openai import OpenAI
+        self.api_url = (os.environ.get("VLLM_API_URL") or api_url or "http://localhost:8356/v1").rstrip("/")
+        if not self.api_url.endswith("/v1"):
+            self.api_url += "/v1"
+        self._client = OpenAI(base_url=self.api_url, api_key="not-needed")
+```
+
+---
+
+### 2.4 Hybrid Knowledge Graph & Dense/Lexical Vector Retrieval
+
+- **`neo4j` + `psycopg2`**: Dual Knowledge Graph backends (`Neo4jProvider` for Cypher property graphs, `PostgreSQLProvider` for SQL fallback). `neo4j` is imported lazily inside `connect()` so lightweight CI runners stay fast.
+- **`pgvector` + `faiss-cpu` + `sentence-transformers` + `rank-bm25`**: Embeds match summaries with `all-MiniLM-L6-v2` (default `FOOTBALL_EMBED_DEVICE=cpu` to preserve ~650 MB CUDA VRAM for YOLO), searches PostgreSQL `kb_vectors` using HNSW cosine distance (`<=>`) via a `ThreadedConnectionPool`, and fuses lexical `BM25Okapi` hits via Reciprocal Rank Fusion (RRF).
+
+```python
+# rag/providers/vector_provider.py — Thread-safe pgvector HNSW cosine retrieval
+sql = (f"SELECT text, metadata, embedding <=> %s::vector AS dist "
+       f"FROM {self.table} {clause} ORDER BY dist LIMIT %s")
+with self._get_conn() as conn:
+    with conn.cursor() as cur:
+        cur.execute(sql, [literal, *params, k])
+        rows = cur.fetchall()
+```
+
+---
+
+### 2.5 Web API, GraphQL, Async ORM & Security
+
+- **`fastapi` + `strawberry-graphql`**: Exposes REST endpoints (SSE chat, multipart streaming video uploads, HTTP `206 Partial Content` MP4 range streaming) alongside type-safe GraphQL queries (`teamProfile`, `leagueTeams`, `best11`, `scout`, `visionJobs`).
+- **`SQLAlchemy` (`AsyncSession`) + `asyncpg` + `alembic` + `python-jose` + `bcrypt`**: Manages users, conversations, feedback overrides, and schema migrations asynchronously with 72-byte safe `bcrypt` password verification and HS256 JWTs.
+
+```python
+# api/main.py — Enterprise SaaS X-API-Key quota enforcement & OWASP headers
+@app.middleware("http")
+async def enterprise_observability_and_security_headers(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    start = time.perf_counter()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Process-Time-Ms"] = f"{(time.perf_counter() - start) * 1000.0:.2f}"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+```
+
+---
+
+### 2.6 Observability, Evaluation, MLOps & CI/CD
+
+- **`langfuse` SDK v3 + `ragas` + `prometheus_client`**: Traces dual-RAG retrieval, Tactical Chat (`kb_tactical_chat`), and CV Vision SLM synthesis (`vision_tactical_slm_report`) directly to **Langfuse Cloud** (auto-detecting EU `cloud.langfuse.com` vs US `us.cloud.langfuse.com`), while `prometheus_client` publishes live Gauges for Grafana.
+- **`mlflow` + `apache-airflow` + `dvc`**: Tracks GNN/SLM training experiments, validates Champion promotion gates with SHA-256 checksums (`models/upload_slm_hf.py`), and orchestrates automated weekly/24h data scraping, retraining, and API hot-reload.
+- **`ruff` + `pylint` + `flynt` + `pytest`**: 4-stage CI pipeline (`10.00/10` Pylint, zero Ruff/Flynt issues) aided by PEP 562 `__getattr__` lazy loading in `rag/__init__.py` so non-CV unit tests run in ~6 seconds even without GPU wheels installed.
+
+```python
+# eval/langfuse_client.py — EU/US Cloud auto-region authentication & tracing
+for cand_host in _candidate_hosts(primary_host):
+    os.environ["LANGFUSE_HOST"] = cand_host
+    os.environ["LANGFUSE_BASE_URL"] = cand_host
+    client = Langfuse(public_key=pk, secret_key=sk, host=cand_host)
+    if client is not None and client.auth_check():
+        _CLIENT = client
+        _STATUS = f"connected to {cand_host}"
+        return _CLIENT
+```
 
 ---
 
@@ -122,52 +414,17 @@ The Football Analysis SaaS Platform predicts pre-match and live in-match footbal
 ### 3.1 Data Sources & Collectors
 
 The platform aggregates multi-source raw match and squad data:
-1. **football-data.co.uk:** Results, shots, corners, fouls, cards, and referees across top 5 European leagues.
+1. **football-data.co.uk:** Results, shots, corners, fouls, cards, and referees across the top 5 European leagues (`Premier_League`, `La_Liga`, `Serie_A`, `Bundesliga`, `Ligue_1`).
 2. **Understat:** Match-level expected goals ($xG$, $xGA$).
 3. **Open-Meteo Weather API:** Hourly stadium temperature, precipitation, and wind speed.
-4. **FBRef / Champions League:** Player-level positional statistics and squad metrics.
+4. **FBRef / football-data.org / API-Football:** Player-level positional statistics, Best XI shares, and scouting metrics.
 
 ### 3.2 Team Name Standardization Registry
 
-`data/team_registry.py` implements league-scoped team name canonicalization to solve cross-source naming discrepancies.
+`data/team_registry.py` implements league-scoped team name canonicalization to solve cross-source naming discrepancies across 167+ clubs.
 
 ```python
 # data/team_registry.py
-import re
-import unicodedata
-from typing import Dict, Optional
-
-# Team alias mapping per league code (E0=EPL, SP1=La Liga, D1=Bundesliga, I1=Serie A, F1=Ligue 1)
-TEAM_ALIAS_MAP: Dict[str, Dict[str, str]] = {
-    "E0": {
-        "man utd": "Manchester United", "manchester utd": "Manchester United", "manchester united": "Manchester United",
-        "man city": "Manchester City", "manchester city": "Manchester City",
-        "spurs": "Tottenham", "tottenham hotspur": "Tottenham", "tottenham": "Tottenham",
-        "wolves": "Wolverhampton", "wolverhampton wanderers": "Wolverhampton",
-        "newcastle utd": "Newcastle", "newcastle united": "Newcastle", "newcastle": "Newcastle",
-        "west ham united": "West Ham", "west ham utd": "West Ham", "west ham": "West Ham",
-    },
-    "SP1": {
-        "atletico": "Atletico Madrid", "atlético madrid": "Atletico Madrid", "atlético": "Atletico Madrid",
-        "real madrid": "Real Madrid", "barcelona": "Barcelona", "barca": "Barcelona",
-        "athletic": "Athletic Club", "athletic bilbao": "Athletic Club",
-    },
-    "D1": {
-        "bayern": "Bayern Munich", "bayern münchen": "Bayern Munich", "bayern munich": "Bayern Munich",
-        "dortmund": "Borussia Dortmund", "bvb": "Borussia Dortmund",
-        "leverkusen": "Bayer Leverkusen", "bayer leverkusen": "Bayer Leverkusen",
-    },
-    "I1": {
-        "inter": "Inter", "inter milan": "Inter", "internazionale": "Inter",
-        "ac milan": "Milan", "milan": "Milan",
-        "juve": "Juventus", "juventus": "Juventus",
-    },
-    "F1": {
-        "psg": "Paris Saint Germain", "paris sg": "Paris Saint Germain", "paris saint-germain": "Paris Saint Germain",
-        "om": "Marseille", "olympic marseille": "Marseille",
-    }
-}
-
 def normalize_text(text: str) -> str:
     """Strip accents and lower case for match-key lookups."""
     s = unicodedata.normalize("NFKD", str(text))
@@ -175,154 +432,37 @@ def normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 def normalize_team_name(name: str, league_code: Optional[str] = None) -> str:
-    """
-    Standardize a team name using league-scoped alias dictionary with fallback.
-    Returns original name if unmapped (fail-open strategy).
-    """
+    """Standardize a team name using league-scoped alias dictionary with fallback."""
     clean = normalize_text(name)
-    if league_code and league_code in TEAM_ALIAS_MAP:
-        if clean in TEAM_ALIAS_MAP[league_code]:
-            return TEAM_ALIAS_MAP[league_code][clean]
-            
-    # Cross-league fallback search
-    for lg_code, mapping in TEAM_ALIAS_MAP.items():
+    if league_code and league_code in TEAM_ALIAS_MAP and clean in TEAM_ALIAS_MAP[league_code]:
+        return TEAM_ALIAS_MAP[league_code][clean]
+    for mapping in TEAM_ALIAS_MAP.values():
         if clean in mapping:
             return mapping[clean]
-            
     return name.strip()
 ```
 
 ### 3.3 Feature Engineering & Memory-Safe Preprocessing
 
-`data/preprocess.py` processes raw match CSVs using vectorized pandas `groupby` and strict temporal shifting (`shift(1)`) to compute 80 ML features without data leakage.
+`data/preprocess.py` processes raw match CSVs (`20,263+` matches, `117` columns) using vectorized pandas `groupby` and strict temporal shifting (`shift(1)`) so rolling 5-match and cumulative form features never leak future goal outcomes.
 
 ```python
 # Core of data/preprocess.py
-import pandas as pd
-import numpy as np
-from pathlib import Path
-
-class FootballDataProcessor:
-    def __init__(self, data_dir: str = "data"):
-        self.data_dir = Path(data_dir)
-        self.raw_dir = self.data_dir / "raw"
-        self.processed_dir = self.data_dir / "processed"
-        self.rolling_window = 5
-
-    def load_and_preprocess(self) -> pd.DataFrame:
-        df = pd.read_csv(self.raw_dir / "football_data_uk_combined.csv", low_memory=False)
-        
-        # Memory optimization: convert text flags to low-cardinality category types
-        for col in ('HomeTeam', 'AwayTeam', 'League', 'Div', 'Referee', 'FTR', 'HTR'):
-            if col in df.columns:
-                df[col] = df[col].astype('category')
-
-        # Explicit date parsing to prevent MM/DD vs DD/MM ambiguity
-        df['Date'] = pd.to_datetime(df['Date'], format='%d/%m/%Y', errors='coerce')
-        df = df.dropna(subset=['Date']).sort_values('Date').reset_index(drop=True)
-
-        # Standardize team names
-        df['HomeTeam'] = df.apply(lambda r: normalize_team_name(r['HomeTeam'], r.get('Div')), axis=1)
-        df['AwayTeam'] = df.apply(lambda r: normalize_team_name(r['AwayTeam'], r.get('Div')), axis=1)
-
-        # Basic target variables
-        df['Result'] = np.where(df['FTHG'] > df['FTAG'], 'H', np.where(df['FTHG'] < df['FTAG'], 'A', 'D'))
-        df['TotalGoals'] = df['FTHG'] + df['FTAG']
-        df['GoalDiff'] = df['FTHG'] - df['FTAG']
-
-        # Vectorized 5-Match Rolling Features (Shifted by 1 match to prevent leakage)
-        df = self._compute_rolling_metrics(df)
-        return df
-
-    def _compute_rolling_metrics(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Computes prior 5-match rolling averages per team."""
-        stat_cols = [
-            ('FTHG', 'GF'), ('FTAG', 'GA'), ('xG', 'xG'), ('xGA', 'xGA'),
-            ('HS', 'Shots'), ('AS', 'ShotsAgainst'), ('HST', 'SOT'), ('AST', 'SOTAgainst'),
-            ('HC', 'Corners'), ('AC', 'CornersAgainst'), ('HF', 'Fouls'), ('HY', 'Yellows'), ('HR', 'Reds')
-        ]
-        
-        for side, prefix in [('HomeTeam', 'Home'), ('AwayTeam', 'Away')]:
-            grouped = df.groupby(side, observed=True)
-            for raw_col, feat_name in stat_cols:
-                if raw_col in df.columns:
-                    # Shift by 1: prior match stats ONLY
-                    prior_stats = grouped[raw_col].shift(1)
-                    df[f'{prefix}{feat_name}_5'] = (
-                        prior_stats.rolling(window=self.rolling_window, min_periods=1).mean()
-                    )
-        return df
+for side, prefix in [("HomeTeam", "Home"), ("AwayTeam", "Away")]:
+    grouped = df.groupby(side, observed=True)
+    for raw_col, feat_name in stat_cols:
+        if raw_col in df.columns:
+            prior_stats = grouped[raw_col].shift(1)
+            df[f"{prefix}{feat_name}_5"] = (
+                prior_stats.rolling(window=5, min_periods=1).mean()
+            )
 ```
 
 ---
 
 ## 4. Graph Construction — FootballGraphBuilder
 
-`data/graph_builder.py` constructs PyTorch Geometric graph tensors for transductive edge classification.
-
-```python
-# data/graph_builder.py
-import torch
-import pandas as pd
-import numpy as np
-from sklearn.preprocessing import StandardScaler
-
-class FootballGraphBuilder:
-    NODE_FEATURE_SUFFIXES = [
-        'Form_5', 'GF_5', 'GA_5', 'xG_5', 'xGA_5', 'Shots_5', 'ShotsAgainst_5',
-        'SOT_5', 'SOTAgainst_5', 'Corners_5', 'CornersAgainst_5', 'Fouls_5',
-        'Yellows_5', 'Reds_5', 'cum_Form', 'cum_GF', 'cum_GA', 'cum_xG', 'cum_xGA',
-        'cum_Shots', 'cum_SOT', 'cum_Corners', 'season_progress', 'form_vs_season'
-    ]
-    
-    HIST_EDGE_FEATURE_COLS = [
-        'HS', 'AS', 'HST', 'AST', 'HC', 'AC', 'HF', 'AF', 'HY', 'AY', 'HR', 'AR'
-    ]
-
-    def __init__(self, processed_csv_path: str):
-        self.df = pd.read_csv(processed_csv_path)
-        self.teams = sorted(list(set(self.df['HomeTeam'].unique()).union(set(self.df['AwayTeam'].unique()))))
-        self.team_to_idx = {team: idx for idx, team in enumerate(self.teams)}
-        self.label_map = {'A': 0, 'D': 1, 'H': 2}
-
-    def build_graph(self) -> dict:
-        num_teams = len(self.teams)
-        num_node_feats = len(self.NODE_FEATURE_SUFFIXES)
-        
-        # Build Node Tensors from prior rolling features
-        node_features = torch.zeros((num_teams, num_node_feats), dtype=torch.float)
-        
-        src_nodes, dst_nodes, edge_attrs, edge_labels, edge_times = [], [], [], [], []
-        ref_date = pd.to_datetime(self.df['Date']).max()
-
-        for _, row in self.df.iterrows():
-            h_idx = self.team_to_idx[row['HomeTeam']]
-            a_idx = self.team_to_idx[row['AwayTeam']]
-            
-            src_nodes.append(h_idx)
-            dst_nodes.append(a_idx)
-            
-            # Extract 12 match edge features (No goals included to prevent leakage!)
-            e_feat = [row.get(col, 0.0) for col in self.HIST_EDGE_FEATURE_COLS]
-            edge_attrs.append(e_feat)
-            edge_labels.append(self.label_map.get(row['FTR'], 1))
-            
-            # Recency scalar for TEA-GNN (years ago)
-            days_diff = (ref_date - pd.to_datetime(row['Date'])).days
-            edge_times.append(days_diff / 365.0)
-
-        # Scaling edge features using StandardScaler
-        scaler = StandardScaler()
-        edge_attr_scaled = torch.tensor(scaler.fit_transform(edge_attrs), dtype=torch.float)
-
-        return {
-            'x': node_features,                                           # [Num_Teams, 24]
-            'edge_index': torch.tensor([src_nodes, dst_nodes], dtype=torch.long), # [2, Num_Edges]
-            'edge_attr': edge_attr_scaled,                                # [Num_Edges, 12]
-            'edge_y': torch.tensor(edge_labels, dtype=torch.long),        # [Num_Edges]
-            'edge_time': torch.tensor(edge_times, dtype=torch.float),     # [Num_Edges]
-        }
-```
+`data/graph_builder.py` builds PyTorch Geometric graph tensors for transductive edge classification (`24` node features per team, `12` match shot/foul/corner edge features without goals, and recency `edge_time` scalars in years). For unseen or cross-league fixtures (Champions League, What-If simulations), `ONNXPredictionProvider` injects synthetic query edges on the fly.
 
 ---
 
@@ -330,788 +470,210 @@ class FootballGraphBuilder:
 
 ### 5.1 Edge Classification Formulation
 
-In this framework, football matches are directed edges $e_{ij} = (v_i \to v_j)$ from Home Team $v_i$ to Away Team $v_j$. Match prediction is formulated as edge classification into 3 classes: Away Win (0), Draw (1), Home Win (2).
+Matches are directed edges $e_{ij} = (v_i \to v_j)$ from Home Team $v_i$ to Away Team $v_j$, classified into 3 outcomes: **Away Win (0)**, **Draw (1)**, **Home Win (2)**.
 
 ### 5.2 Shared EdgeClassifier MLP Head
 
 ```python
 # models/gnn_models.py
-import torch
-import torch.nn as nn
-
 class EdgeClassifier(nn.Module):
     """Concatenates source embedding, target embedding, and match edge features."""
     def __init__(self, node_embed_dim: int, edge_feat_dim: int, num_classes: int = 3, dropout: float = 0.3):
         super().__init__()
-        in_dim = node_embed_dim * 2 + edge_feat_dim
         self.mlp = nn.Sequential(
-            nn.Linear(in_dim, 128),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-            nn.Linear(128, 64),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-            nn.Linear(64, num_classes)
+            nn.Linear(node_embed_dim * 2 + edge_feat_dim, 128), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(128, 64), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(64, num_classes),
         )
 
     def forward(self, node_embeds: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor) -> torch.Tensor:
-        src, dst = edge_index[0], edge_index[1]
-        edge_repr = torch.cat([node_embeds[src], node_embeds[dst], edge_attr], dim=-1)
+        edge_repr = torch.cat([node_embeds[edge_index[0]], node_embeds[edge_index[1]], edge_attr], dim=-1)
         return self.mlp(edge_repr)
 ```
 
-### 5.3 Baseline GNN Architectures
+### 5.3 The Novel Architecture: TEA-GNN
 
-The project evaluates 6 standard GNN models (`models/gnn_models.py`):
-1. **GCN_Model:** Degree-normalized message passing (`GCNConv`).
-2. **SAGE_Model:** Neighborhood mean aggregation (`SAGEConv`).
-3. **GAT_Model:** Multi-head node self-attention (`GATConv`).
-4. **GIN_Model:** Weisfeiler-Leman expressive architecture (`GINConv`).
-5. **EdgeConv_Model:** Neural network edge-conditioned convolution (`NNConv`).
-6. **Hybrid_Model:** SAGE backbone combined with full 80-tabular feature vectors.
-
-### 5.4 The Novel Architecture: TEA-GNN
-
-`models/tea_gnn.py` implements the **Temporal Edge-Attention Network (TEA-GNN)**.
+`models/tea_gnn.py` implements the **Temporal Edge-Attention Network (`TEA_GNN_Model`)**, combining:
+1. Edge-conditioned multi-head graph attention (`TemporalEdgeAttention`) with learned positive exponential time-decay (`F.softplus(self.decay_rate_raw)`).
+2. `CrossLeagueContext`: Gated multi-head self-attention pooling across all 5 European leagues so cross-league fixtures share structural strength calibration.
 
 ```python
-# models/tea_gnn.py
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from torch_geometric.nn import MessagePassing
-from torch_geometric.utils import softmax
-from torch_geometric.nn.inits import glorot
-
-class TemporalEdgeAttention(MessagePassing):
-    """
-    Edge-conditioned attention with learned exponential temporal decay.
-    """
-    def __init__(self, in_channels: int, out_channels: int, edge_dim: int, heads: int = 4, dropout: float = 0.3):
-        super().__init__(aggr='add', node_dim=0)
-        self.heads = heads
-        self.out_channels = out_channels
-        self.dropout = dropout
-
-        self.lin_src = nn.Linear(in_channels, heads * out_channels, bias=False)
-        self.lin_dst = nn.Linear(in_channels, heads * out_channels, bias=False)
-        self.edge_encoder = nn.Sequential(
-            nn.Linear(edge_dim, heads * out_channels),
-            nn.ReLU(),
-            nn.Linear(heads * out_channels, heads * out_channels)
-        )
-        self.att = nn.Parameter(torch.empty(1, heads, 3 * out_channels))
-        self.decay_rate_raw = nn.Parameter(torch.zeros(heads))
-        glorot(self.att)
-
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, edge_time: torch.Tensor = None) -> torch.Tensor:
-        H, C = self.heads, self.out_channels
-        h_src = self.lin_src(x).view(-1, H, C)
-        h_dst = self.lin_dst(x).view(-1, H, C)
-        edge_embed = self.edge_encoder(edge_attr).view(-1, H, C)
-
-        out = self.propagate(edge_index, h_src=h_src, h_dst=h_dst, edge_embed=edge_embed, edge_time=edge_time)
-        return out.view(-1, H * C)
-
-    def message(self, h_src_j: torch.Tensor, h_dst_i: torch.Tensor, edge_embed: torch.Tensor, edge_time: torch.Tensor, index: torch.Tensor, ptr: torch.Tensor, size_i: int) -> torch.Tensor:
-        feat = torch.cat([h_dst_i, h_src_j, edge_embed], dim=-1)
-        alpha = (feat * self.att).sum(dim=-1)
-        alpha = F.leaky_relu(alpha, 0.2)
-
-        if edge_time is not None:
-            decay_rate = F.softplus(self.decay_rate_raw) # Positivity guaranteed
-            log_decay = -decay_rate.unsqueeze(0) * edge_time.unsqueeze(-1)
-            alpha = alpha + log_decay
-
-        alpha = softmax(alpha, index, ptr, size_i)
-        alpha = F.dropout(alpha, p=self.dropout, training=self.training)
-        return (h_src_j + edge_embed) * alpha.unsqueeze(-1)
-
-
-class CrossLeagueContext(nn.Module):
-    """Global cross-league attention pooling and gated broadcasting."""
-    def __init__(self, hidden_dim: int, num_leagues: int = 5, dropout: float = 0.3):
-        super().__init__()
-        self.num_leagues = num_leagues
-        self.node_att = nn.Linear(hidden_dim, 1)
-        self.league_att = nn.MultiheadAttention(hidden_dim, num_heads=1, dropout=dropout, batch_first=True)
-        self.gate = nn.Linear(hidden_dim * 2, hidden_dim)
-
-    def forward(self, node_embeds: torch.Tensor, league_id: torch.Tensor) -> torch.Tensor:
-        contexts = []
-        for lg in range(self.num_leagues):
-            mask = (league_id == lg)
-            if not mask.any():
-                contexts.append(torch.zeros(node_embeds.size(-1), device=node_embeds.device))
-                continue
-            lg_nodes = node_embeds[mask]
-            scores = F.softmax(self.node_att(lg_nodes).squeeze(-1), dim=0)
-            contexts.append((scores.unsqueeze(-1) * lg_nodes).sum(dim=0))
-
-        league_ctx = torch.stack(contexts, dim=0).unsqueeze(0)
-        league_ctx_attn, _ = self.league_att(league_ctx, league_ctx, league_ctx)
-        broadcast = league_ctx_attn.squeeze(0)[league_id]
-        
-        g = torch.sigmoid(self.gate(torch.cat([node_embeds, broadcast], dim=-1)))
-        return node_embeds + g * broadcast
-
-
-class TEA_GNN_Model(nn.Module):
-    def __init__(self, num_node_features: int, num_edge_features: int, hidden_dim: int = 64, heads: int = 4, num_leagues: int = 5, dropout: float = 0.3):
-        super().__init__()
-        self.conv1 = TemporalEdgeAttention(num_node_features, hidden_dim // heads, num_edge_features, heads=heads, dropout=dropout)
-        self.conv2 = TemporalEdgeAttention(hidden_dim, hidden_dim // heads, num_edge_features, heads=heads, dropout=dropout)
-        self.bn1 = nn.BatchNorm1d(hidden_dim)
-        self.bn2 = nn.BatchNorm1d(hidden_dim)
-        self.cross_league = CrossLeagueContext(hidden_dim, num_leagues, dropout)
-        self.classifier = EdgeClassifier(hidden_dim, num_edge_features, num_classes=3, dropout=dropout)
-
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, edge_time: torch.Tensor = None, league_id: torch.Tensor = None) -> torch.Tensor:
-        h = F.elu(self.bn1(self.conv1(x, edge_index, edge_attr, edge_time)))
-        h = F.elu(self.bn2(self.conv2(h, edge_index, edge_attr, edge_time)))
-        if league_id is not None:
-            h = self.cross_league(h, league_id)
-        return self.classifier(h, edge_index, edge_attr)
+# models/tea_gnn.py (core attention decay)
+if edge_time is not None:
+    decay_rate = F.softplus(self.decay_rate_raw)
+    alpha = alpha + (-decay_rate.unsqueeze(0) * edge_time.unsqueeze(-1))
+alpha = softmax(alpha, index, ptr, size_i)
+return (h_src_j + edge_embed) * alpha.unsqueeze(-1)
 ```
 
-### 5.5 Model Architectural Comparison
+### 5.4 Model Architectural Comparison
 
 | Architecture | Edge Features in Conv | Node Attention | Match Recency Decay | Cross-League Pooling |
 |---|---|---|---|---|
-| GCN | ❌ No | ❌ No | ❌ No | ❌ No |
-| GraphSAGE | ❌ No | ❌ No | ❌ No | ❌ No |
-| GAT | ❌ No | ✅ Node-only | ❌ No | ❌ No |
-| GIN | ❌ No | ❌ No | ❌ No | ❌ No |
-| EdgeConv | ✅ Yes | ❌ No | ❌ No | ❌ No |
-| Hybrid | ✅ Tabular Concatenation | ❌ No | ❌ No | ❌ No |
-| **TEA-GNN** | **✅ Full Match Embeddings** | **✅ Edge-Conditioned** | **✅ Learned Exponential** | **✅ Gated Multi-Head** |
+| GCN / GraphSAGE / GIN | No | No | No | No |
+| GAT | No | Node-only | No | No |
+| EdgeConv / Hybrid | Yes | No | No | No |
+| **TEA-GNN (Champion)** | **Full Match Embeddings** | **Edge-Conditioned** | **Learned Exponential** | **Gated Multi-Head** |
 
 ---
 
-## 6. Live In-Match Prediction Module (New)
+## 6. Live In-Match Prediction Module
 
 ### 6.1 Module Architecture & Data Flow
 
-The Live Match Module computes real-time in-match probabilities dynamically by conditioning TEA-GNN pre-match priors on live match events (minute, scoreline, shots, $xG$, corners, cards).
-
-```
-                  ┌─────────────────────────────────────────┐
-                  │       PRE-MATCH TEA-GNN PRIOR           │
-                  │   P_pre = {Home: 0.55, D: 0.25, A: 0.20}  │
-                  └────────────────────┬────────────────────┘
-                                       │
-                                       ▼
-                  ┌─────────────────────────────────────────┐
-                  │    POISSON RATE INVERSION ENGINE        │
-                  │   rates_from_probs(P_pre) -> (λ_H, λ_A) │
-                  └────────────────────┬────────────────────┘
-                                       │
-                                       ▼
-                  ┌─────────────────────────────────────────┐
-                  │     LIVE PACE FACTOR CALCULATION        │
-                  │  Stats vs Season Baselines + Red Cards  │
-                  └────────────────────┬────────────────────┘
-                                       │
-                                       ▼
-                  ┌─────────────────────────────────────────┐
-                  │    REMAINING-TIME POISSON MATH          │
-                  │  P(Final Result | Current Score & Min)  │
-                  └────────────────────┬────────────────────┘
-                                       │
-                                       ▼
-                  ┌─────────────────────────────────────────┐
-                  │    LOGISTIC BLENDING ENGINE (MINUTE)    │
-                  │ w_live = Sigmoid((minute - 45) / 12)    │
-                  └────────────────────┬────────────────────┘
-                                       │
-                                       ▼
-                  ┌─────────────────────────────────────────┐
-                  │        COACH-ACTIONABLE NARRATIVE       │
-                  │ Fine-tuned LLM Structured Analysis      │
-                  └─────────────────────────────────────────┘
-```
+`rag/live_adjustment.py` and `api/services/live_prediction_service.py` dynamically condition `TEA-GNN` pre-match priors on live match events (minute, score, live $xG$, shots, SOT, corners, red cards):
+`Pre-Match Prior` -> `Poisson Rate Inversion` -> `Live Pace Multiplier + Red-Card Penalty` -> `Remaining-Time Poisson Distribution` -> `Logistic Minute Blending` -> `Coach-Actionable SLM Advisory`.
 
 ### 6.2 Pure-Math Engine: Poisson Inversion & Conditioning
 
-`rag/live_adjustment.py` is an isolated, zero-dependency mathematical library.
+`rates_from_probs()` inverts `P_pre = {H, D, A}` via coordinate hill-climbing into expected goal rates $(\lambda_H, \lambda_A)$, then `conditional_remaining_probs()` integrates over Poisson future goal distributions added to the current scoreline.
 
-```python
-# rag/live_adjustment.py
-import math
-from typing import Dict, List, Optional
+### 6.3 Live Pace Multipliers & Logistic Blending
 
-TOTAL_MINUTES = 90
-MAX_GOALS = 10
+Weighted live pacing compares in-match per-minute stats (`xg: 0.35, sot: 0.25, shots: 0.20, corners: 0.10, fouls: 0.05, yellows: 0.05`) against each club's season baselines, applies a `-25%` output penalty per red card, and shifts weight smoothly from pre-match prior toward live math via:
 
-def poisson_pmf(lmbda: float, k: int) -> float:
-    """P(X = k) for X ~ Poisson(lmbda)."""
-    return math.exp(-lmbda) * (lmbda ** k) / math.factorial(k)
-
-def outcome_probs(lmbda_h: float, lmbda_a: float, max_goals: int = MAX_GOALS) -> Dict[str, float]:
-    """Calculate full-time H/D/A probabilities given expected goal rates."""
-    ph = [poisson_pmf(lmbda_h, i) for i in range(max_goals + 1)]
-    pa = [poisson_pmf(lmbda_a, j) for j in range(max_goals + 1)]
-    
-    home = draw = away = 0.0
-    for i in range(max_goals + 1):
-        for j in range(max_goals + 1):
-            p = ph[i] * pa[j]
-            if i > j: home += p
-            elif i == j: draw += p
-            else: away += p
-    tot = home + draw + away
-    return {"H": home / tot, "D": draw / tot, "A": away / tot}
-
-def rates_from_probs(probs: Dict[str, float], lmbda_h0: float = 1.4, lmbda_a0: float = 1.1) -> Dict[str, float]:
-    """
-    Invert Poisson model via hill-climbing optimization:
-    Finds expected goal rates (λ_H, λ_A) matching pre-match TEA-GNN probabilities.
-    """
-    t_h, t_d, t_a = probs.get("H", 1/3), probs.get("D", 1/3), probs.get("A", 1/3)
-    
-    def loss(lh: float, la: float) -> float:
-        o = outcome_probs(lh, la)
-        return (o["H"] - t_h)**2 + (o["D"] - t_d)**2 + (o["A"] - t_a)**2
-
-    best_loss, best = float("inf"), (lmbda_h0, lmbda_a0)
-    step = 0.25
-    lh, la = lmbda_h0, lmbda_a0
-
-    for _ in range(60):
-        improved = False
-        for dlh, dla in ((step, 0), (-step, 0), (0, step), (0, -step)):
-            nlh, nla = max(0.01, lh + dlh), max(0.01, la + dla)
-            l = loss(nlh, nla)
-            if l < best_loss:
-                best_loss, best = l, (nlh, nla)
-                improved = True
-        if not improved:
-            step /= 2.0
-            if step < 1e-4: break
-            continue
-        lh, la = best
-        if step > 0.02: step = max(0.02, step * 0.7)
-
-    return {"home": round(best[0], 4), "away": round(best[1], 4)}
-
-def conditional_remaining_probs(lmbda_h_rem: float, lmbda_a_rem: float, home_goals: int, away_goals: int) -> Dict[str, float]:
-    """Computes final result distribution conditioned on current goals scored."""
-    ph = [poisson_pmf(lmbda_h_rem, i) for i in range(MAX_GOALS + 1)]
-    pa = [poisson_pmf(lmbda_a_rem, j) for j in range(MAX_GOALS + 1)]
-    
-    home = draw = away = 0.0
-    for i in range(MAX_GOALS + 1):
-        for j in range(MAX_GOALS + 1):
-            p = ph[i] * pa[j]
-            if home_goals + i > away_goals + j: home += p
-            elif home_goals + i == away_goals + j: draw += p
-            else: away += p
-    tot = home + draw + away
-    return {"H": home / tot, "D": draw / tot, "A": away / tot}
-```
-
-### 6.3 Live Pace Multipliers & Driver Extraction
-
-```python
-# Continuing rag/live_adjustment.py
-PACE_STAT_WEIGHTS = {
-    "xg": (0.35, "avg_xg"), "sot": (0.25, "avg_sot"), "shots": (0.20, "avg_shots"),
-    "corners": (0.10, "avg_corners"), "fouls": (0.05, "avg_fouls"), "yellows": (0.05, "avg_yellows")
-}
-
-def compute_pace_factors(minute: int, live_stats: Dict[str, Optional[float]], season_avgs: Dict[str, Optional[float]], goals: int, lmbda_pre: float, reds: int = 0) -> Dict[str, float]:
-    if minute <= 0: return {"pace": 1.0, "components": {}}
-    
-    components = {}
-    stat_terms, weight_sum = [], 0.0
-    
-    for key, (weight, avg_field) in PACE_STAT_WEIGHTS.items():
-        live = live_stats.get(key)
-        avg = season_avgs.get(avg_field)
-        if live is not None and avg and avg > 0:
-            live_rate = live / minute
-            season_rate = avg / TOTAL_MINUTES
-            ratio = max(0.25, min(3.0, live_rate / season_rate))
-            components[key] = round(ratio, 3)
-            stat_terms.append(weight * ratio)
-            weight_sum += weight
-
-    stat_pace = sum(stat_terms) / weight_sum if weight_sum > 0 else 1.0
-    
-    # Goal momentum shrinkage factor
-    expected_rate = lmbda_pre / TOTAL_MINUTES
-    observed_rate = goals / minute
-    raw_momentum = (observed_rate / expected_rate) if expected_rate > 0 else 1.0
-    momentum = 1.0 + 0.5 * (max(0.25, min(3.0, raw_momentum)) - 1.0)
-    
-    # Temporal weight confidence ramp
-    w = min(1.0, minute / 45.0)
-    base = 1.0 + w * (0.6 * (stat_pace - 1.0) + 0.4 * (momentum - 1.0))
-    
-    # Red card penalty (-25% output per red card)
-    if reds > 0:
-        penalty = max(0.5, 1.0 - 0.25 * reds)
-        base *= penalty
-        components["red_card"] = round(penalty, 3)
-        
-    return {"pace": round(max(0.25, min(3.0, base)), 3), "components": components}
-
-def blend_probs(pre: Dict[str, float], live: Dict[str, float], minute: int) -> Dict[str, float]:
-    """Logistic blend transition: w_live = Sigmoid((minute - 45) / 12)."""
-    w = 1.0 / (1.0 + math.exp(-(minute - 45) / 12.0))
-    out = {k: (1 - w) * pre.get(k, 0.0) + w * live.get(k, 0.0) for k in ("H", "D", "A")}
-    tot = sum(out.values())
-    return {k: v / tot for k, v in out.items()}
-```
-
-### 6.4 Live Prediction Service
-
-`api/services/live_prediction_service.py` coordinates the live prediction execution.
-
-```python
-# api/services/live_prediction_service.py
-from fastapi import HTTPException, status
-from api.schemas import LivePredictionRequest, LivePredictionResponse
-from api.async_rag import AsyncRAGWrapper
-from rag.live_adjustment import (
-    rates_from_probs, compute_pace_factors, conditional_remaining_probs,
-    blend_probs, expected_final_score, extract_drivers, TOTAL_MINUTES
-)
-
-class LivePredictionService:
-    def __init__(self, rag_wrapper: AsyncRAGWrapper):
-        self.rag_wrapper = rag_wrapper
-
-    async def predict(self, payload: LivePredictionRequest) -> LivePredictionResponse:
-        teams = self.rag_wrapper.get_available_teams()
-        if payload.home_team not in teams or payload.away_team not in teams:
-            raise HTTPException(status_code=400, detail="Invalid team names.")
-
-        # 1. TEA-GNN Pre-Match Prior
-        gnn = await self.rag_wrapper.predict_structured(payload.home_team, payload.away_team)
-        pre_probs = gnn["probabilities"] if gnn else {"H": 1/3, "D": 1/3, "A": 1/3}
-
-        # 2. Calibrate Goals Rates & Fetch Season Profiles
-        rates = rates_from_probs(pre_probs)
-        home_prof = await self.rag_wrapper.get_team_profile(payload.home_team) or {}
-        away_prof = await self.rag_wrapper.get_team_profile(payload.away_team) or {}
-
-        # 3. Compute Live Pace Factors
-        home_live = {"xg": payload.home_xg, "shots": payload.home_shots, "sot": payload.home_sot, "corners": payload.home_corners}
-        away_live = {"xg": payload.away_xg, "shots": payload.away_shots, "sot": payload.away_sot, "corners": payload.away_corners}
-        
-        pace_h = compute_pace_factors(payload.minute, home_live, home_prof, payload.home_goals, rates["home"], payload.home_reds or 0)
-        pace_a = compute_pace_factors(payload.minute, away_live, away_prof, payload.away_goals, rates["away"], payload.away_reds or 0)
-
-        # 4. Remaining-Time Poisson Conditioning
-        rem = max(0.0, (TOTAL_MINUTES - payload.minute) / TOTAL_MINUTES)
-        live_probs = conditional_remaining_probs(rates["home"] * rem * pace_h["pace"], rates["away"] * rem * pace_a["pace"], payload.home_goals, payload.away_goals)
-
-        # 5. Logistic Blending
-        blended = blend_probs(pre_probs, live_probs, payload.minute)
-        expected = expected_final_score(rates["home"], rates["away"], payload.minute, payload.home_goals, payload.away_goals, pace_h["pace"], pace_a["pace"])
-
-        # 6. Extract Drivers & LLM Narrative
-        drivers = extract_drivers(payload.minute, home_live, away_live, home_prof, away_prof, payload.home_reds or 0, payload.away_reds or 0, payload.home_goals, payload.away_goals, rates["home"], rates["away"])
-        
-        analysis_text, breakdown = None, None
-        if payload.explain:
-            ctx = {"minute": payload.minute, "home_goals": payload.home_goals, "away_goals": payload.away_goals, "live_probs": live_probs, "pre_probs": pre_probs, "expected_score": expected, "drivers": drivers}
-            raw = await self.rag_wrapper.predict_live_match(payload.home_team, payload.away_team, ctx)
-            analysis_text = raw
-
-        return LivePredictionResponse(
-            home_team=payload.home_team, away_team=payload.away_team, minute=payload.minute,
-            home_goals=payload.home_goals, away_goals=payload.away_goals,
-            predicted_result=max(blended, key=blended.get), probabilities=blended,
-            pre_match_probabilities=pre_probs, delta={k: round(blended[k] - pre_probs[k], 4) for k in blended},
-            expected_final_score=expected, key_drivers=drivers, tactical_analysis=analysis_text,
-            explain=payload.explain, source="live_model+llm" if payload.explain else "live_model"
-        )
-```
-
-### 6.5 REST API Endpoint & Schemas
-
-```python
-# api/routes/live_predictions.py
-from fastapi import APIRouter, Depends
-from api.schemas import LivePredictionRequest, LivePredictionResponse
-from api.dependencies import get_live_prediction_service
-from api.auth import get_current_user
-from api.database import User
-
-router = APIRouter(prefix="/predictions", tags=["Live Predictions"])
-
-@router.post("/live", response_model=LivePredictionResponse)
-async def predict_live_match(
-    payload: LivePredictionRequest,
-    current_user: User = Depends(get_current_user),
-    live_prediction_service = Depends(get_live_prediction_service)
-):
-    """Stateless real-time in-match prediction endpoint."""
-    return await live_prediction_service.predict(payload)
-```
+$$w_{\text{live}}(\text{min}) = \frac{1}{1 + \exp\left(-\frac{\text{minute} - 45}{12}\right)}$$
 
 ---
 
-## 7. RAG System & Two-Expert Architecture
+## 7. RAG System & Two-Expert Orchestrator
 
-### 7.1 FootballRAGSystem Orchestrator
+`rag/rag_orchestrator.py` (`FootballRAGSystem`) coordinates two complementary experts:
+- **Expert 1 (Quantitative):** Dynamic-batch `ONNXPredictionProvider` (`CUDAExecutionProvider`, fallback `GNNPredictionProvider`).
+- **Expert 2 (Qualitative):** Fine-tuned `Qwen3-0.6B` / LLM provider grounded concurrently via a `ThreadPoolExecutor` querying both the **Knowledge Graph** and **Vector Store** (dual-RAG) inside traced `trace_step` spans flushed to Langfuse Cloud.
 
-`rag/rag_orchestrator.py` integrates Knowledge Graph context, vector similarity search, and model predictions.
-
-```python
-# Core of rag/rag_orchestrator.py
-class FootballRAGSystem:
-    def __init__(self, kg: str = None, vector: str = None, llm: str = None, predictor = None):
-        self.kg = get_kg_provider(kg)
-        self.vector = get_vector_provider(vector)
-        self.llm = get_llm_provider(llm)
-        self.predictor = predictor or GNNPredictionProvider()
-
-    def query(self, question: str) -> str:
-        teams = _extract_team_names(question, _TEAM_CACHE)
-        kg_context = self._get_kg_context(teams, question)
-        vec_context = self.vector.format_vector_context(question, k=5)
-
-        if self.llm is None:
-            return json.dumps({"kg_context": kg_context, "vector_context": vec_context, "note": "LLM Disabled."})
-
-        full_prompt = f"KG Context:\n{kg_context}\n\nVector Context:\n{vec_context}\n\nQuestion: {question}"
-        return self.llm.generate(full_prompt) if hasattr(self.llm, "generate") else self.llm._call_api(full_prompt)
-
-    def predict_live_match(self, home_team: str, away_team: str, live_context: dict) -> str:
-        """Constructs Expert 2 live tactical narrative prompt."""
-        gnn_res = self.predictor.predict(home_team, away_team)
-        prompt = (
-            f"You are Expert 2 (In-Match Tactical Advisor).\n"
-            f"Match: {home_team} vs {away_team} | Minute: {live_context['minute']} | Score: {live_context['home_goals']}-{live_context['away_goals']}\n"
-            f"Pre-Match TEA-GNN: {gnn_res}\nLive Drivers: {live_context['drivers']}\n"
-            f"Respond with a structured JSON containing: match_state, analysis (who_controls_now, why, outlook), and coach_recommendations."
-        )
-        return self.query(prompt)
-```
-
-### 7.2 The Two-Expert Ensemble Design
-
-- **Expert 1:** Deterministic, non-biased TEA-GNN model + Poisson mathematical engine producing calibrated probabilities.
-- **Expert 2:** Fine-tuned LLM evaluating retrieved context and driver stats to yield structured, actionable tactical decisions.
+`rag/knowledge_base/kb.py` (`KnowledgeBase`) adds a lightweight, none-safe intent-classified Q&A facade backed by CSV, PostgreSQL `TeamProfileStore`, `BM25Okapi`, and dense vector hits.
 
 ---
 
 ## 8. Knowledge Graph & Vector Providers
 
-### 8.1 Knowledge Graph Providers (Neo4j & Postgres)
-
-```python
-# Core of rag/providers/kg_provider.py
-class PostgreSQLProvider(BaseKGProvider):
-    def get_team_profile(self, team_name: str) -> dict:
-        rows = self._query(
-            "SELECT name, league, total_matches, avg_xg, avg_xga, avg_shots, avg_sot, avg_corners, win_rate "
-            "FROM teams WHERE name = %s", (team_name,)
-        )
-        return rows[0] if rows else {}
-
-    def get_head_to_head(self, team_a: str, team_b: str, limit: int = 5) -> list[dict]:
-        return self._query(
-            "SELECT date, home_team, away_team, home_goals, away_goals, result, home_xg, away_xg "
-            "FROM matches WHERE home_team = %s AND away_team = %s ORDER BY date DESC LIMIT %s",
-            (team_a, team_b, limit)
-        )
-```
-
-### 8.2 Vector Provider (FAISS + MiniLM)
-
-`rag/providers/vector_provider.py` manages vector search over 28,000 embedded document chunks.
-
-```python
-# Core of rag/providers/vector_provider.py
-class FAISSProvider(BaseVectorProvider):
-    def load(self):
-        import faiss
-        from sentence_transformers import SentenceTransformer
-        self._index = faiss.read_index(str(self.index_path))
-        self._embedder = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
-        with open(self.metadata_path, "r", encoding="utf-8") as f:
-            self._metadata = json.load(f)
-
-    def search(self, query: str, k: int = 5) -> list[dict]:
-        q_vec = self._embedder.encode([query], normalize_embeddings=True).astype("float32")
-        distances, indices = self._index.search(q_vec, k)
-        return [self._metadata[i] for i in indices[0] if i != -1]
-```
+- **Knowledge Graph (`rag/providers/kg_provider.py`):** Strategy factory supporting **Neo4j** (default in Docker: 167 Team nodes, Cypher relationship traversal) and **PostgreSQL** (`teams` & `matches` tables).
+- **Vector Store (`rag/providers/vector_provider.py`):** Supports **pgvector** (`kb_vectors` table, `21,598+` vectors indexed via HNSW cosine similarity `<=>`, backed by `ThreadedConnectionPool`) and embedded **FAISS** fallback, using CPU-pinned `sentence-transformers/all-MiniLM-L6-v2` to keep GPU VRAM free for Vision and SLM.
 
 ---
 
-## 9. LLM Providers & Extensible Registry
+## 9. Extensible LLM Provider Registry
 
-`models/llm_providers.py` uses the Strategy + Registry design pattern for LLM execution.
-
-```python
-# models/llm_providers.py
-from abc import ABC, abstractmethod
-
-class BaseLLMProvider(ABC):
-    @abstractmethod
-    def _call_api(self, prompt: str) -> str: pass
-
-class OpenAIProvider(BaseLLMProvider):
-    def _call_api(self, prompt: str) -> str:
-        res = self._client.chat.completions.create(
-            model=self.model_name,
-            messages=[{"role": "system", "content": "You are a football analyst API."}, {"role": "user", "content": prompt}]
-        )
-        return res.choices[0].message.content
-
-class GeminiProvider(BaseLLMProvider):
-    def _call_api(self, prompt: str) -> str:
-        res = self._client.generate_content(prompt)
-        return res.text
-
-LLM_REGISTRY = {
-    "openai": OpenAIProvider,
-    "gemini": GeminiProvider,
-    "ollama": OllamaProvider,
-    "huggingface": HuggingFaceProvider,
-}
-
-def get_llm_provider(name: str) -> Optional[BaseLLMProvider]:
-    if not name or name.lower() == "none": return None
-    return LLM_REGISTRY[name.lower()]()
-```
+`models/llm_providers/__init__.py` implements a clean Strategy + Registry factory (`LLM_REGISTRY`) supporting 8 providers across local GPU, sidecars, and cloud APIs:
+- `vllm` (`VllmProvider` — default production sidecar serving `aliosama8399/football-analysisN` on port `8356 -> 8000`)
+- `onnx` (`OnnxLLMProvider` — CUDA `onnxruntime-genai`)
+- `trtllm` (`TrtLLMProvider`), `ollama`, `huggingface`, `openai`, `gemini`, `anthropic`.
 
 ---
 
-## 10. API Infrastructure & Asynchronous Bridge
+## 10. API Infrastructure, Async Bridge & Auth
 
-### 10.1 Application Lifespan & Bootstrap
-
-```python
-# api/main.py (Lifespan snippet)
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    await init_db()
-    async with AsyncSessionLocal() as session:
-        await seed_supervisor_user(session)
-    init_graph_db()
-    init_rag_system()
-    yield
-    close_graph_db()
-```
-
-### 10.2 Dependency Injection Container
-
-`api/dependencies.py` implements thread-safe singletons for heavy ML & RAG objects.
-
-```python
-# api/dependencies.py
-from fastapi import Depends
-from api.async_rag import AsyncRAGWrapper
-from rag.rag_orchestrator import FootballRAGSystem
-
-_rag_system = None
-_async_rag = None
-
-def get_rag_system() -> FootballRAGSystem:
-    global _rag_system
-    if _rag_system is None:
-        _rag_system = FootballRAGSystem()
-    return _rag_system
-
-def get_async_rag(rag = Depends(get_rag_system)) -> AsyncRAGWrapper:
-    global _async_rag
-    if _async_rag is None:
-        _async_rag = AsyncRAGWrapper(rag)
-    return _async_rag
-```
-
-### 10.3 AsyncRAGWrapper Thread-Pool Bridge
-
-```python
-# api/async_rag.py
-import asyncio
-from concurrent.futures import ThreadPoolExecutor
-from rag.rag_orchestrator import FootballRAGSystem
-
-class AsyncRAGWrapper:
-    """Offloads blocking PyTorch/FAISS calls to thread pool."""
-    def __init__(self, rag_system: FootballRAGSystem):
-        self.rag = rag_system
-        self._executor = ThreadPoolExecutor(max_workers=4)
-
-    async def predict_structured(self, home_team: str, away_team: str):
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(self._executor, self.rag.predict_structured, home_team, away_team)
-
-    async def predict_live_match(self, home_team: str, away_team: str, live_context: dict):
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(self._executor, self.rag.predict_live_match, home_team, away_team, live_context)
-```
-
-### 10.4 JWT Authentication & Guard Dependencies
-
-```python
-# api/auth.py
-import bcrypt
-from datetime import datetime, timedelta, timezone
-from jose import jwt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login")
-
-def get_password_hash(password: str) -> str:
-    """Bcrypt password hashing with 72-byte safe truncation."""
-    bytes_pass = password.encode('utf-8')[:72]
-    return bcrypt.hashpw(bytes_pass, bcrypt.gensalt()).decode('utf-8')
-
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return bcrypt.checkpw(plain_password.encode('utf-8')[:72], hashed_password.encode('utf-8'))
-```
+- **Lifespan & Startup (`api/main.py`):** Initializes Async Postgres ORM, seeds supervisor accounts, connects Neo4j/Postgres KG pool, loads `FootballRAGSystem` & `KnowledgeBase`, verifies `langfuse_status()`, and starts the 24h autonomous MLOps scheduler.
+- **Lazy DI & Non-Blocking Threads (`api/dependencies.py`, `api/async_rag.py`):** Defer heavy ML/RAG imports until initialization and execute blocking PyTorch/FAISS/vLLM calls via `ThreadPoolExecutor` so FastAPI remains non-blocking.
+- **Security (`api/auth.py`):** HS256 JWT bearer authentication + bcrypt password hashing (truncated safely to 72 bytes) + constant-time `X-Internal-Token` supervisor guard.
 
 ---
 
-## 11. Business Logic & Service Layer
+## 11. Business Logic & Repository Layer
 
-### 11.1 PredictionService
-
-```python
-# api/services/prediction_service.py
-class PredictionService:
-    def __init__(self, feedback_repo, rag_wrapper):
-        self.feedback_repo = feedback_repo
-        self.rag_wrapper = rag_wrapper
-
-    async def predict(self, home_team: str, away_team: str, match_date):
-        # Supervisor override check
-        override = await self.feedback_repo.get_prediction_override(home_team, away_team, match_date)
-        if override:
-            return MatchPredictionResponse(
-                home_team=home_team, away_team=away_team, predicted_result=override.predicted_result,
-                tactical_analysis=override.tactical_analysis, source="override"
-            )
-
-        gnn_pred = await self.rag_wrapper.predict_structured(home_team, away_team)
-        analysis = await self.rag_wrapper.predict_match(home_team, away_team)
-        return MatchPredictionResponse(
-            home_team=home_team, away_team=away_team, predicted_result=gnn_pred["predicted_result"],
-            probabilities=gnn_pred["probabilities"], tactical_analysis=analysis, source="live_model"
-        )
-```
-
-### 11.2 ChatService & Conversational Memory
-
-```python
-# api/services/chat_service.py
-class ChatService:
-    async def post_message(self, conversation_id: int, user_id: int, content: str):
-        await self.chat_repo.save_message(conversation_id, "user", content)
-        past_msgs = await self.chat_repo.get_messages(conversation_id)
-        
-        # Build 3-turn memory window
-        memory = "\n".join([f"{m.sender.upper()}: {m.content}" for m in past_msgs[:-1][-6:]])
-        
-        answer = await asyncio.to_thread(self.kb_repo.ask, content, memory=memory)
-        return await self.chat_repo.save_message(conversation_id, "assistant", answer.content)
-```
-
-### 11.3 SupervisorService & Feature-Complete Match Ingestion
-
-`api/services/supervisor_service.py` computes rolling form before inserting approved matches into the raw training table.
-
-```python
-# Core snippet of api/services/supervisor_service.py
-class SupervisorService:
-    async def approve_match_submission(self, submission_id: int):
-        sub = await self.repo.get_submission(submission_id)
-        
-        # Compute rolling form before insertion
-        home_form = await self._compute_rolling_form_5(sub.home_team, sub.match_date, is_home=True)
-        away_form = await self._compute_rolling_form_5(sub.away_team, sub.match_date, is_home=False)
-
-        # Insert directly into raw ML training table
-        await self.db.execute(text("""
-            INSERT INTO matches (date, home_team, away_team, home_goals, away_goals, result, home_form_5, away_form_5)
-            VALUES (:date, :ht, :at, :hg, :ag, :res, :hf, :af)
-        """), {"date": sub.match_date, "ht": sub.home_team, "at": sub.away_team, "hg": sub.home_goals, "ag": sub.away_goals, "res": sub.result, "hf": home_form, "af": away_form})
-        await self.db.commit()
-```
+Clean separation across `api/services/` and `api/repositories/`:
+- **`PredictionService` & `LivePredictionService`**: Check supervisor match overrides, run Expert 1 GNN + Expert 2 LLM, parse variant JSON outputs cleanly.
+- **`ChatService` & `ChatRepository`**: Persist user/assistant turns, inject a 6-message memory window, and stream SSE events (`stage`, `token`, `citations`, `done`).
+- **`VisionApiService` & `VisionRepository`**: Chunk-stream video uploads (1 MB buffers), run async background worker jobs with cooperative cancellation (`POST /jobs/{id}/cancel`), store compressed `trajectories.jsonl.gz` + `vision_ledger.jsonl`, and serve HTTP `206` MP4 streams.
+- **`Best11ApiService` & `ScoutRepository`**: Compute form/H2H-blended Best XI lineups and rank multi-league transfer targets filtering out low-minute cameos.
 
 ---
 
-## 12. Repositories & Data Access Layer
+## 12. Tactical Camera Computer Vision & 90-Minute Streaming Engine
 
-### 12.1 ChatRepository & FeedbackRepository
+### 12.1 Bounded-RAM Rolling-Window Architecture & Presets
 
-```python
-# api/repositories/chat_repo.py
-class ChatRepository:
-    def __init__(self, db: AsyncSession):
-        self.db = db
+Unlike naive video pipelines that buffer an entire 90-minute match in memory, `TacticalVisionService` (`api/services/vision/service.py`) processes matches in **bounded rolling windows** (`window_size_frames = 360`, holding `< 150 MB` RAM even across `150,000+` source frames):
+- **Sampling Presets:** `full_match_tactical` (`5 Hz`, unlimited `max_frames=0`), `full_match_fast` (`3 Hz`, unlimited), `clip_hd` (`12 Hz`, up to `450` frames), plus `start_minute`/`end_minute` range slicing and selectable `render_mode` (`full`, `highlights`, `none`).
+- **O(1) Global Aggregation:** Streams each window's JPEG frames into a single-pass H.264 MP4 writer, persists gzip-compressed trajectories to disk, and accumulates weighted KPIs and 15-minute `TacticalPeriodSummary` buckets incrementally.
 
-    async def get_messages(self, conversation_id: int) -> List[Message]:
-        stmt = select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at.asc())
-        res = await self.db.execute(stmt)
-        return list(res.scalars().all())
-```
+### 12.2 Pretrained Football Detectors, Tracking & COCO Comparison
 
-### 12.2 ScoutRepository & Multi-Provider Player Scouting
+`vision/pipeline/detector_tracker.py` (`FootballDetectorTracker`) supports live empirical benchmarking (`POST /api/v1/vision/compare-detectors`) between:
+1. **`football_yolo11m`** (`martinjolif/yolo-football-player-detection`) — Recommended balanced detector separating `player`, `goalkeeper`, `referee`, and `ball`.
+2. **`nafie_soccernet`** (`Mostafa-Nafie/Football-Object-Detection` YOLOv8m).
+3. **`coco_baseline`** (`yolo11n.pt` generic person + sports ball).
 
-```python
-# Core of api/repositories/scout_repo.py
-class ScoutRepository:
-    def identity_pool(self, league_codes: Tuple[str, ...], season: str, position: str, youth: bool) -> List[PlayerRecord]:
-        pool = []
-        for lc in league_codes:
-            for team in self._teams_in_league(lc, season):
-                squad = self.squads.load_squad(team, lc, season)
-                for player in squad:
-                    if player.position == position and (not youth or (player.age and player.age <= 19)):
-                        pool.append(player)
-        return pool
-```
+Key stability fixes implemented in `FootballDetectorTracker`:
+- `fp16: false` in `vision/config.yaml` (eliminated Turing GTX 1660 Ti `cu126` FP16 NaN bounding boxes) + `np.isfinite` safety guards.
+- Class-agnostic `_deduplicate_person_boxes()` (`iou=0.60`) eliminating dual-class shadow tracks on overlapping players.
+- Low-confidence pass-through (`track_low_conf=0.10`) into dual-backend ByteTrack, per-track EMA bbox smoothing (`alpha=0.45`), majority role voting, and up to 4-frame occlusion coasting.
 
----
+### 12.3 32-Keypoint Pitch Homography & Off-Pitch Sideline Filtering
 
-## 13. Database Schema & Migrations
+`vision/pipeline/homography.py` (`PitchHomographyMapper`) maps broadcast/tactical camera pixels onto FIFA's canonical `[105m x 68m]` coordinate plane:
+- **Exact 32-Keypoint Layout & Turf-Viewport Validation:** Aligned with `roboflow/sports` (`0..31`), anchoring RANSAC validation and 4-corner EMA smoothing (`ema_alpha=0.25`) strictly inside `_turf_viewport_quad()` (`y = 0.34h..0.92h`) rather than sky/stadium corners, rejecting >18m homography spikes cleanly.
+- **Off-Pitch Manager & Spare-Ball Filtering:** Previously, `project_point(..., clamp=True)` silently pulled technical-area managers, behind-goal staff, and spare sideline balls onto the pitch touchlines. Now:
+  1. Homography runs **before** team kit clustering.
+  2. `is_point_on_pitch()` checks **unclamped** metric projection bounds (`player_margin_x_m=1.0`, `player_margin_y_m=0.9`, widening `x` to `1.8m` inside goal mouths for goalkeepers).
+  3. `is_foot_on_turf()` checks HSV green turf density around feet near borders or under trapezoid fallback.
+  4. `select_on_pitch_ball()` inspects all ranked `last_ball_candidates` and picks the highest-scoring on-pitch match ball instead of higher-confidence off-pitch spare balls, preserving tracking continuity without poisoning `_last_ball_px`.
 
 ```python
-# api/database.py ORM models
-class User(Base):
-    __tablename__ = "users"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    username: Mapped[str] = mapped_column(String(50), unique=True, index=True)
-    hashed_password: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20), default="user")
-
-class Feedback(Base):
-    __tablename__ = "feedbacks"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
-    type: Mapped[str] = mapped_column(String(50)) # prediction_override | tactic_modification
-    status: Mapped[str] = mapped_column(String(20), default="pending")
+# api/services/vision/service.py — Stage 2 pre-clustering off-pitch filter
+H, H_inv, h_src = homography.get_homography(frame, r_idx, scene_info.clip_id)
+players = _filter_person_group(frame, H, h_src, players)
+gks = _filter_person_group(frame, H, h_src, gks, allow_gk_mouth=True)
+refs = _filter_person_group(frame, H, h_src, refs)
+ball = _filter_on_pitch_ball(frame, H, h_src, ball, use_detector_cands=True)
+team_extractor.assign_teams(frame, scene_info.clip_id, players, gks)
 ```
 
----
+### 12.4 Hybrid Team Kit Extraction, Passing Networks & Half-Time Normalization
 
-## 14. Design Patterns & Engineering Principles
+- **Team Extraction (`vision/pipeline/team_classifier.py`):** Crops inner upper torsos, strips pitch-green pixels in HSV (with corner-cluster fallback), clusters CIE-LAB colors weighted `[0.45, 1.35, 1.35]` via `cv2.kmeans`, locks majority votes per clip via `harmonize_clip_tracks()`, and assigns goalkeepers to the nearest team half.
+- **Passing Networks (`vision/analytics/team_network.py`):** Locks top-10 persistent outfield roles via Hungarian assignment, builds Delaunay + MST structural meshes with temporal edge hysteresis (`enter>=0.45, exit<0.22`), tracks live carrier lanes and 2-frame-persisted `>16m` defensive channel gaps, detects **half-time side swaps** across windows via `infer_window_attack_dirs()`, and normalizes display coordinates consistently.
 
-1. **Strategy Pattern:** `BaseLLMProvider`, `BaseKGProvider`, `BaseVectorProvider`.
-2. **Factory Pattern:** `get_llm_provider()`, `get_kg_provider()`, `get_vector_provider()`.
-3. **Repository Pattern:** `UserRepository`, `ChatRepository`, `ScoutRepository`.
-4. **Adapter Pattern:** `AsyncRAGWrapper` bridging sync ML code to async FastAPI event loops.
-5. **Facade Pattern:** `FootballRAGSystem` offering unified `query()` and `predict_live_match()` methods.
+### 12.5 Comparative Rule Engine, Single-Pass Video & Sequential SLM Handoff
 
----
-
-## 15. Concurrency, Performance & Gotchas
-
-1. **Bcrypt 72-Byte Truncation:** Passwords are pre-truncated to 72 bytes to avoid silent byte overflow.
-2. **Event Loop Non-Blocking Guarantee:** Blocking PyTorch and FAISS calls execute inside a 4-worker `ThreadPoolExecutor`.
-3. **Alembic Table Exclusion:** The raw `matches` and `teams` data tables are excluded from Alembic migrations using custom `include_object` filters.
-4. **Data Leakage Elimination:** Goal metrics are strictly excluded from GNN edge feature matrices and calculated using shifted rolling windows.
+- **Comparative Strengths & Weaknesses (`vision/analytics/tactical_rules.py`):** Evaluates Team A vs Team B using **scale-invariant match rates** (turnover %, exposed-gap % of defending frames, progressive/final-third rates, block posture, hub zone, channel asymmetry, H1->H2 trends) via `evaluate_matchup()`, ensuring non-duplicate, team-specific tactical cards.
+- **Single-Pass Streaming & Sequential SLM (`vision/viz/annotator.py`, `vision/analytics/slm_bridge.py`):** Streams annotated MP4 frames directly to `ffmpeg`, frees GPU YOLO + Keypoint VRAM (`detector.release()`, `homography.release()`, `torch.cuda.empty_cache()`), and then invokes the fine-tuned SLM (with deterministic synthesis fallback) logged as a traced `vision_tactical_slm_report` generation in Langfuse Cloud.
 
 ---
 
-*End of Technical Book — Football Analysis Platform*
+## 13. Enterprise SaaS Cockpit, Simulator, Scouting & Scrollable HUD
+
+`api/static/index.html`, `api/static/app.js`, and `api/static/style.css` implement an 11-tab Cyber-Green dark tactical dashboard featuring:
+- **Scrollable Sidebar (`.hud-nav`) & Live System Status HUD:** Flex `min-height: 0` + `overflow-y: auto` + `flex-shrink: 0` prevents icon clipping on 720p/1080p laptop screens, while `#connection-status` polls `/api/v1/health` live to show `KG: NEO4J | VECTOR: PGVECTOR | LANGFUSE: CLOUD LIVE`.
+- **Tactical Cam League & Team Dropdowns:** Cross-league (`All Top 5 Leagues`) and single-league filters dynamically populated via GraphQL `leagueTeams`, plus live MB XHR upload progress bars, cancel job button, 2D interactive pitch network tabs (`NET`, `ATTACK SHAPE`, `DEFENCE BLOCK`), and chronological 15-minute timelines.
+- **Enterprise SaaS & Workspace API (`SaaSTenantManager`):** Self-serve `free` / `pro` / `club_enterprise` plans, `fk_live_` SHA-256 hashed B2B API keys, and per-minute / daily sliding-window quotas (`X-RateLimit-*`).
+- **What-If Simulator, Champion-Challenger Shadow & Pre-Match Dossiers:** Counterfactual formation/pressing simulations, side-by-side Champion vs Challenger scoring, Best XI pitch visualizer, and SSE streaming Tactical Chat.
+
+---
+
+## 14. Observability, Langfuse Cloud v3, MLOps & GitHub Actions CI/CD
+
+### 14.1 Langfuse Cloud v3 Integration
+
+`docker-compose.yml` passes `.env` credentials (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`) into `fastapi` and `bento`, `entrypoint.sh` auto-installs `langfuse>=3.0.0`, and `eval/langfuse_client.py` automatically probes both EU (`https://cloud.langfuse.com`) and US (`https://us.cloud.langfuse.com`) endpoints with `auth_check()`. Traces are opened and explicitly flushed after every live **Prediction** (`rag_query_pipeline`), **Tactical Chat** (`kb_tactical_chat`), and **Tactical Cam SLM Report** (`vision_tactical_slm_report`).
+
+### 14.2 Airflow, MLflow & GitHub Actions CI/CD
+
+- **Airflow DAGs (`data/dags/`):** `football_master_pipeline_dag.py` and `football_gnn_mlflow_dag.py` schedule automated match/player scraping, GNN retraining, Unsloth SLM fine-tuning, season-end Champion release gating with SHA-256 verification (`models/upload_slm_hf.py`), and `POST /api/v1/admin/reload`.
+- **GitHub Actions (`.github/workflows/ci_cd.yml`):** 4-job pipeline enforcing `ruff` syntax/AST checks, `pylint` (`10.00/10`), `flynt` f-string checks, Airflow DAG AST validation, and `pytest` unit execution in lightweight runners.
+
+---
+
+## 15. Design Patterns & SOLID Principles
+
+1. **Domain Facade + Application Service + Repository:** `VisionApiService` (job lifecycle) -> `TacticalVisionService` (streaming CV orchestration) -> `VisionRepository` (media & ledger persistence).
+2. **Strategy + Factory Registry:** `BaseDetectorProvider`, `BaseHomographyProvider`, `BaseKGProvider`, `BaseVectorProvider`, `BasePredictionProvider`, `BaseLLMProvider`.
+3. **Adapter Pattern:** `AsyncRAGWrapper` bridges synchronous PyTorch/FAISS/vLLM calls onto FastAPI async routes; `_update_tracker()` adapts across `sv.ByteTrack` (`0.25.x`) and Ultralytics `BYTETracker` (`0.32.x`).
+4. **Pure-Function Rule Engine:** `vision/analytics/tactical_rules.py` evaluates rate-normalized snapshots deterministically with zero side effects.
+5. **Lazy Module Boundaries (PEP 562):** `__getattr__` in `rag/__init__.py` and `rag/providers/__init__.py` plus `TYPE_CHECKING` guards decouple lightweight API/auth unit tests from multi-GB GPU libraries.
+
+---
+
+## 16. Concurrency, 6 GB VRAM Budget & Production Gotchas
+
+1. **Single 6 GB GPU Sequential Handoff:** YOLO (`imgsz=960`), Keypoints (`imgsz=640`), MiniLM (`FOOTBALL_EMBED_DEVICE=cpu`), and `Qwen3-0.6B` (`vllm --gpu-memory-utilization 0.60`) cannot reside in CUDA memory simultaneously during full-match video analysis. `TacticalVisionService` releases CV detectors and empties CUDA cache before Stage 7 SLM synthesis.
+2. **Turing GTX 1660 Ti (`cu126`) FP16 Overflow:** YOLO FP16 / `quantize=16` produced NaN bounding boxes inside Docker (`56/65` boxes); keeping `fp16: false` in `vision/config.yaml` and guarding `np.isfinite` restores clean detections.
+3. **Windows `sklearn.KMeans` OpenBLAS Conflict:** Replaced `sklearn.cluster.KMeans` in `HybridTeamExtractor` with OpenCV `cv2.kmeans` and explicit `Optional[bool]` typing.
+4. **OpenCV H.264 Codec Portability:** Windows `cv2.VideoWriter("avc1")` fails without OpenH264; piping raw frames via `imageio-ffmpeg` (`libx264`, `+faststart`) ensures instant Chrome/Edge/HTML5 video seeking.
+5. **Container `docker compose up -d` vs `docker restart`:** Updating `.env` or `docker-compose.yml` environment variables requires `docker compose up -d bento` (recreation) rather than `docker restart`, without passing `--build`.
+6. **Bcrypt 72-Byte Safety & Non-Blocking Thread Pool:** Passwords are byte-truncated safely to 72 bytes; blocking ML inference runs inside bounded thread pools (`max_workers=4`).
+
+---
+
+*End of Technical Book (v3.0) — Football Tactical Intelligence & RAG Platform*

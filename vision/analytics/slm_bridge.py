@@ -186,22 +186,47 @@ def generate_slm_tactical_summary(
     except Exception:
         pass
 
+    from eval.langfuse_client import flush_traces, trace_step
+
     for label, llm in candidates:
         if not _is_http_provider_reachable(llm):
             logger.info("SLM provider %s endpoint offline; skipping quickly.", label)
             continue
-        try:
-            if hasattr(llm, "generate"):
-                text = llm.generate(prompt, system_prompt=sys_prompt)
-            elif hasattr(llm, "_call_api"):
-                text = llm._call_api(prompt)
-            else:
-                continue
-            cleaned = (text or "").strip()
-            if cleaned and not cleaned.startswith("[") and "API error" not in cleaned and len(cleaned) > 80:
-                used = getattr(llm, "provider_name", label)
-                return cleaned, str(used)
-        except Exception as exc:
-            logger.warning("SLM provider %s failed during tactical summary (%s); trying next.", label, exc)
+        with trace_step(
+            "vision_tactical_slm_report",
+            as_type="generation",
+            model=str(label),
+            input=prompt[:1200],
+            metadata={
+                "team_a": team_a.team_name,
+                "team_b": team_b.team_name,
+                "tactical_frames": tactical_frames,
+            },
+        ) as span:
+            try:
+                if hasattr(llm, "generate"):
+                    text = llm.generate(prompt, system_prompt=sys_prompt)
+                elif hasattr(llm, "_call_api"):
+                    text = llm._call_api(prompt)
+                else:
+                    continue
+                cleaned = (text or "").strip()
+                if cleaned and not cleaned.startswith("[") and "API error" not in cleaned and len(cleaned) > 80:
+                    used = getattr(llm, "provider_name", label)
+                    span.update(output=cleaned[:600])
+                    flush_traces()
+                    return cleaned, str(used)
+            except Exception as exc:
+                logger.warning("SLM provider %s failed during tactical summary (%s); trying next.", label, exc)
 
-    return _deterministic_coaching_fallback(team_a, team_b), "deterministic_tactical_synthesizer"
+    fallback_report = _deterministic_coaching_fallback(team_a, team_b)
+    with trace_step(
+        "vision_tactical_slm_report",
+        as_type="generation",
+        model="deterministic_tactical_synthesizer",
+        input=prompt[:1200],
+        metadata={"team_a": team_a.team_name, "team_b": team_b.team_name, "tactical_frames": tactical_frames},
+    ) as span:
+        span.update(output=fallback_report[:600])
+    flush_traces()
+    return fallback_report, "deterministic_tactical_synthesizer"

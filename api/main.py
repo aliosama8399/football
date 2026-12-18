@@ -125,6 +125,10 @@ async def lifespan(app: FastAPI):
         logger.error(f"Error starting autonomous scheduler: {e}")
         sched_status = "ERROR"
 
+    from eval.langfuse_client import flush_traces, langfuse_status
+
+    lf_status = langfuse_status()
+
     logger.info("=" * 62)
     logger.info("STARTUP SUMMARY")
     logger.info(f"  DB (Postgres/Alembic) : OK")
@@ -134,6 +138,7 @@ async def lifespan(app: FastAPI):
     logger.info(f"  GNN (Expert 1)        : {gnn_status}")
     logger.info(f"  RAG orchestrator      : {rag_status}")
     logger.info(f"  Knowledge base        : {kb_status}")
+    logger.info(f"  Langfuse observability: {lf_status}")
     logger.info(f"  Auto MLOps Scheduler  : {sched_status}")
     logger.info("=" * 62)
     logger.info("Application startup COMPLETE — serving on port 8001")
@@ -141,6 +146,10 @@ async def lifespan(app: FastAPI):
     yield
     
     logger.info("Executing teardown / shutdown cleanup...")
+    try:
+        flush_traces()
+    except Exception:
+        pass
     try:
         job_manager.stop_auto_scheduler()
     except Exception:
@@ -235,11 +244,16 @@ app.include_router(graphql_app, prefix="/graphql")
 @app.get("/api/v1/health", tags=["Health Check"])
 async def root():
     """Simple API health probe."""
+    from eval.langfuse_client import is_langfuse_connected, langfuse_status
+
     return {
         "status": "healthy",
         "app_name": settings.app_name,
         "kg_provider": settings.kg_provider,
-        "version": "1.0.0"
+        "vector_provider": settings.vector_provider,
+        "langfuse_connected": is_langfuse_connected(),
+        "langfuse_status": langfuse_status(),
+        "version": "1.0.0",
     }
 
 

@@ -28,7 +28,7 @@ except ImportError:
     from rag.providers.gnn_provider import GNNPredictionProvider  # fallback to torch if ONNX missing
 from api.utils import clean_slm_output
 from models.llm_providers              import get_llm_provider, resolve_default_provider
-from eval.langfuse_client             import trace_step
+from eval.langfuse_client             import flush_traces, trace_step
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -232,77 +232,89 @@ class FootballRAGSystem:
         """
         Execute Dual-RAG retrieval (KG + Vector concurrently) and LLM generation.
         """
-        if teams is None:
-            with trace_step("entity_extraction", input={"question": question}, metadata={"question": question}) as span:
-                teams = _extract_team_names(question, _TEAM_CACHE)
-                span.update(output=teams)
-                logger.info("Teams detected: %s", teams)
-        else:
-            logger.info("Using explicit teams: %s", teams)
-
-        # Parallel Dual-RAG retrieval (KG + Vector simultaneously)
-        kg_future = self._retrieval_pool.submit(self._get_kg_context, teams, question, as_of)
-        vec_future = self._retrieval_pool.submit(self._get_vector_context, question, teams, as_of)
-        kg_context = kg_future.result()
-        vec_context = vec_future.result()
-
-        contexts: list[str] = []
-        if kg_context and kg_context.strip():
-            contexts.append(kg_context.strip())
-        if vec_context and vec_context.strip():
-            contexts.append(vec_context.strip())
-
-        if self.llm is None:
-            fallback_text = json.dumps({
-                "fallback": True,
-                "teams_detected": teams,
-                "error": "LLM not configured",
-                "note": "LLM not configured (set rag.llm_provider in llm_config.yaml).",
-            }, ensure_ascii=False)
-            return {
-                "response": fallback_text,
-                "retrieved_contexts": contexts,
-                "kg_context": kg_context,
-                "vector_context": vec_context,
-                "teams": teams,
-            }
-
-        model_name = getattr(self.llm, "_backend", None) or getattr(self.llm, "model_name", None) or type(self.llm).__name__
-        full_prompt = self._build_prompt(question, kg_context, vec_context)
-
-        with trace_step("llm_generation", as_type="generation", model=str(model_name), input=full_prompt, metadata={"llm_type": type(self.llm).__name__}) as span:
+        with trace_step(
+            "rag_query_pipeline",
+            input={"question": question[:500], "as_of": as_of, "teams": teams},
+            metadata={"kg_provider": type(self.kg).__name__, "vector_provider": type(self.vector).__name__},
+        ) as root_span:
             try:
-                res = self._invoke_llm(
-                    prompt=question,
-                    full_prompt=full_prompt,
-                    kg_context=kg_context,
-                    vector_context=vec_context,
-                )
-                res = clean_slm_output(res)
-                span.update(output=res)
-                return {
-                    "response": res,
-                    "retrieved_contexts": contexts,
-                    "kg_context": kg_context,
-                    "vector_context": vec_context,
-                    "teams": teams,
-                }
-            except Exception as e:
-                logger.error("LLM inference failed in query_with_context(): %s. Returning compact fallback status.", e)
-                fallback_res = json.dumps({
-                    "fallback": True,
-                    "teams_detected": teams,
-                    "error": f"{type(e).__name__}: {e}",
-                    "note": "LLM runtime failure; degraded to quantitative/context fallback.",
-                }, ensure_ascii=False)
-                span.update(output=fallback_res)
-                return {
-                    "response": fallback_res,
-                    "retrieved_contexts": contexts,
-                    "kg_context": kg_context,
-                    "vector_context": vec_context,
-                    "teams": teams,
-                }
+                if teams is None:
+                    with trace_step("entity_extraction", input={"question": question}, metadata={"question": question}) as span:
+                        teams = _extract_team_names(question, _TEAM_CACHE)
+                        span.update(output=teams)
+                        logger.info("Teams detected: %s", teams)
+                else:
+                    logger.info("Using explicit teams: %s", teams)
+
+                # Parallel Dual-RAG retrieval (KG + Vector simultaneously)
+                kg_future = self._retrieval_pool.submit(self._get_kg_context, teams, question, as_of)
+                vec_future = self._retrieval_pool.submit(self._get_vector_context, question, teams, as_of)
+                kg_context = kg_future.result()
+                vec_context = vec_future.result()
+
+                contexts: list[str] = []
+                if kg_context and kg_context.strip():
+                    contexts.append(kg_context.strip())
+                if vec_context and vec_context.strip():
+                    contexts.append(vec_context.strip())
+
+                if self.llm is None:
+                    fallback_text = json.dumps({
+                        "fallback": True,
+                        "teams_detected": teams,
+                        "error": "LLM not configured",
+                        "note": "LLM not configured (set rag.llm_provider in llm_config.yaml).",
+                    }, ensure_ascii=False)
+                    out = {
+                        "response": fallback_text,
+                        "retrieved_contexts": contexts,
+                        "kg_context": kg_context,
+                        "vector_context": vec_context,
+                        "teams": teams,
+                    }
+                    root_span.update(output={"fallback": True, "teams": teams})
+                    return out
+
+                model_name = getattr(self.llm, "_backend", None) or getattr(self.llm, "model_name", None) or type(self.llm).__name__
+                full_prompt = self._build_prompt(question, kg_context, vec_context)
+
+                with trace_step("llm_generation", as_type="generation", model=str(model_name), input=full_prompt, metadata={"llm_type": type(self.llm).__name__}) as span:
+                    try:
+                        res = self._invoke_llm(
+                            prompt=question,
+                            full_prompt=full_prompt,
+                            kg_context=kg_context,
+                            vector_context=vec_context,
+                        )
+                        res = clean_slm_output(res)
+                        span.update(output=res)
+                        root_span.update(output={"response": res[:600], "teams": teams})
+                        return {
+                            "response": res,
+                            "retrieved_contexts": contexts,
+                            "kg_context": kg_context,
+                            "vector_context": vec_context,
+                            "teams": teams,
+                        }
+                    except Exception as e:
+                        logger.error("LLM inference failed in query_with_context(): %s. Returning compact fallback status.", e)
+                        fallback_res = json.dumps({
+                            "fallback": True,
+                            "teams_detected": teams,
+                            "error": f"{type(e).__name__}: {e}",
+                            "note": "LLM runtime failure; degraded to quantitative/context fallback.",
+                        }, ensure_ascii=False)
+                        span.update(output=fallback_res)
+                        root_span.update(output={"fallback": True, "error": f"{type(e).__name__}: {e}"})
+                        return {
+                            "response": fallback_res,
+                            "retrieved_contexts": contexts,
+                            "kg_context": kg_context,
+                            "vector_context": vec_context,
+                            "teams": teams,
+                        }
+            finally:
+                flush_traces()
 
     def _invoke_llm(
         self,
@@ -370,18 +382,30 @@ class FootballRAGSystem:
             or getattr(self.llm, "_backend", None)
             or type(self.llm).__name__
         )
-        raw = self._invoke_llm(
-            prompt=prompt,
-            full_prompt=prompt if not kg_context else self._build_prompt(prompt, kg_context, ""),
-            kg_context=kg_context,
-            vector_context="",
-            system_prompt=system_prompt,
-        )
-        return {
-            "text": clean_slm_output(raw),
-            "provider": str(provider_name),
-            "kg_context": kg_context,
-        }
+        with trace_step(
+            "slm_direct_synthesis",
+            as_type="generation",
+            model=str(provider_name),
+            input=prompt[:1000],
+            metadata={"teams": teams, "include_kg": include_kg},
+        ) as span:
+            try:
+                raw = self._invoke_llm(
+                    prompt=prompt,
+                    full_prompt=prompt if not kg_context else self._build_prompt(prompt, kg_context, ""),
+                    kg_context=kg_context,
+                    vector_context="",
+                    system_prompt=system_prompt,
+                )
+                cleaned = clean_slm_output(raw)
+                span.update(output=cleaned[:800])
+                return {
+                    "text": cleaned,
+                    "provider": str(provider_name),
+                    "kg_context": kg_context,
+                }
+            finally:
+                flush_traces()
 
     def query(self, question: str, as_of: str = None, teams: list[str] = None) -> str:
         """General-purpose RAG query."""
