@@ -1,6 +1,6 @@
 # Football Match Prediction Evaluation Report
 
-**Date Generated:** 2026-11-19 15:00:28  
+**Date Generated:** 2026-12-18 17:00:04  
 **Matches Evaluated:** 15  
 **Langfuse Logging:** Enabled  
 
@@ -13,9 +13,9 @@
 | **Hybrid Ensemble Accuracy** | **40.0%** | > 50.0% | WARN |
 | **Multi-Class Brier Score** | **0.5237** | < 0.6000 (Random: 0.667) | PASS |
 | **Multi-Class Log Loss** | **0.8662** | < 1.0500 (Random: 1.098) | PASS |
-| **GNN-SLM Consensus Rate** | **100.0%** | > 60.0% | PASS |
-| **Tactical Fact Grounding** | **0.80** | > 0.80 | PASS |
-| **Average Latency / Match** | **7.27s** | < 4.00s | WARN |
+| **GNN-SLM Consensus Rate** | **93.3%** | > 60.0% | PASS |
+| **Tactical Fact Grounding** | **0.84** | > 0.80 | PASS |
+| **Average Latency / Match** | **42.10s** | < 4.00s | WARN |
 
 ## 2. Match-by-Match Breakdown
 
@@ -28,7 +28,7 @@
 | `pred_015` | Arsenal vs Brighton | D (1-1) | A (41%) | A | A | 0.587 | **MISS** |
 | `pred_018` | Bochum vs Borussia M.Gladbach | A (0-2) | D (47%) | D | D | 0.590 | **MISS** |
 | `pred_021` | Real Madrid vs Real Betis | H (2-0) | H (75%) | H | H | 0.102 | **PASS** |
-| `pred_024` | Genoa vs Roma | D (1-1) | A (51%) | A | A | 0.725 | **MISS** |
+| `pred_024` | Genoa vs Roma | D (1-1) | A (51%) | H | A | 0.725 | **MISS** |
 | `pred_027` | Verona vs Torino | A (2-3) | D (44%) | D | D | 0.715 | **MISS** |
 | `pred_030` | Real Madrid vs Espanyol | H (4-1) | H (78%) | H | H | 0.086 | **PASS** |
 | `pred_033` | Osasuna vs Las Palmas | H (2-1) | H (48%) | H | H | 0.452 | **PASS** |

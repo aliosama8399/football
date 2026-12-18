@@ -12,6 +12,13 @@ if ! python -c "import cv2, supervision, deprecate, av, polars, lap, ultralytics
     echo "==> [Entrypoint] Warning: Vision CV wheel bootstrap deferred."
 fi
 
+# 0b. Self-healing Langfuse Cloud SDK installation (without full image rebuild)
+if ! python -c "import langfuse" >/dev/null 2>&1; then
+    echo "==> [Entrypoint] Installing Langfuse Cloud SDK into /app/.venv..."
+    uv pip install --python /app/.venv/bin/python "langfuse>=3.0.0" || \
+    echo "==> [Entrypoint] Warning: Langfuse SDK bootstrap deferred."
+fi
+
 # 1. Ensure processed dataset and tactical profiles exist if raw data is present
 if [ ! -f "/app/data/processed/processed_matches.csv" ]; then
     echo "==> [Entrypoint] processed_matches.csv missing; running data/preprocess.py..."
