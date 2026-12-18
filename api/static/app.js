@@ -15,10 +15,30 @@ let mlopsPollTimer = null;
 let currentSchedulerEnabled = true;
 
 // On startup
+async function refreshSystemStatusHud() {
+    const statusEl = document.getElementById('connection-status');
+    if (!statusEl) return;
+    try {
+        const res = await fetch(`${API_BASE}/health`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const kg = String(data.kg_provider || 'postgres').toUpperCase();
+        const vec = String(data.vector_provider || 'faiss').toUpperCase();
+        const lf = data.langfuse_connected ? 'CLOUD LIVE' : 'OFFLINE';
+        statusEl.textContent = `KG: ${kg} | VECTOR: ${vec} | LANGFUSE: ${lf}`;
+        if (data.langfuse_status) {
+            statusEl.title = `Langfuse: ${data.langfuse_status}`;
+        }
+    } catch (e) {
+        console.debug('HUD status refresh skipped:', e);
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     try { initTabNavigation(); } catch(e) { console.error('initTabNavigation failed:', e); }
     try { checkAuthStatus(); } catch(e) { console.error('checkAuthStatus failed:', e); }
     try { loadLeagueTeams(selectedLeague); } catch(e) { console.error('loadLeagueTeams failed:', e); }
+    try { refreshSystemStatusHud(); } catch(e) { console.error('refreshSystemStatusHud failed:', e); }
     try { setupEventListeners(); } catch(e) { console.error('setupEventListeners failed:', e); }
     console.log('DOMContentLoaded: all init functions attempted');
 });

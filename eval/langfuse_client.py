@@ -15,8 +15,9 @@ When keys / package are missing every helper is a silent no-op, so the app
 never breaks because of tracing. Use `langfuse_status()` to see why.
 """
 
-import os
 import logging
+import os
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
@@ -25,11 +26,14 @@ from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
-load_dotenv(Path(__file__).parent.parent / ".env")
+_ENV_PATH = Path(__file__).parent.parent / ".env"
+load_dotenv(_ENV_PATH)
 
 _CLIENT = None
 _INITIALIZED = False
+_LAST_ATTEMPT_TS = 0.0
 _STATUS = "not initialized"
+_RETRY_COOLDOWN_S = 15.0
 
 
 class _NoOpSpan:
@@ -43,42 +47,86 @@ class _NoOpSpan:
 _NOOP = _NoOpSpan()
 
 
+def reset_langfuse() -> None:
+    """Clear cached Langfuse state so the next call re-reads env vars and reconnects."""
+    global _CLIENT, _INITIALIZED, _LAST_ATTEMPT_TS, _STATUS
+    _CLIENT = None
+    _INITIALIZED = False
+    _LAST_ATTEMPT_TS = 0.0
+    _STATUS = "not initialized"
+
+
+def _candidate_hosts(primary_host: str) -> list[str]:
+    eu_host = "https://cloud.langfuse.com"
+    us_host = "https://us.cloud.langfuse.com"
+    hosts = [primary_host]
+    if primary_host == eu_host:
+        hosts.append(us_host)
+    elif primary_host == us_host:
+        hosts.append(eu_host)
+    return hosts
+
+
 def get_langfuse():
     """Return an authenticated Langfuse client, or None (see langfuse_status())."""
-    global _CLIENT, _INITIALIZED, _STATUS
-    if _INITIALIZED:
+    global _CLIENT, _INITIALIZED, _LAST_ATTEMPT_TS, _STATUS
+    if _CLIENT is not None:
         return _CLIENT
+    now = time.monotonic()
+    if _INITIALIZED and (now - _LAST_ATTEMPT_TS) < _RETRY_COOLDOWN_S:
+        return None
     _INITIALIZED = True
+    _LAST_ATTEMPT_TS = now
+
+    if not os.getenv("LANGFUSE_PUBLIC_KEY") or not os.getenv("LANGFUSE_SECRET_KEY"):
+        load_dotenv(_ENV_PATH, override=False)
 
     if os.getenv("LANGFUSE_ENABLED", "true").lower() in ("0", "false", "no"):
         _STATUS = "disabled by LANGFUSE_ENABLED=false"
         return None
-    if not os.getenv("LANGFUSE_PUBLIC_KEY") or not os.getenv("LANGFUSE_SECRET_KEY"):
+
+    pk = (os.getenv("LANGFUSE_PUBLIC_KEY") or "").strip()
+    sk = (os.getenv("LANGFUSE_SECRET_KEY") or "").strip()
+    if not pk or not sk:
         _STATUS = "LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY missing in .env"
         return None
 
-    host = os.getenv("LANGFUSE_HOST") or os.getenv("LANGFUSE_BASE_URL") or "https://cloud.langfuse.com"
-    os.environ.setdefault("LANGFUSE_HOST", host)
-    os.environ.setdefault("LANGFUSE_BASE_URL", host)
+    primary_host = (
+        os.getenv("LANGFUSE_BASE_URL")
+        or os.getenv("LANGFUSE_HOST")
+        or "https://cloud.langfuse.com"
+    ).strip().rstrip("/")
 
     try:
-        from langfuse import get_client
+        from langfuse import Langfuse, get_client
     except ImportError:
         _STATUS = "package not installed (pip install langfuse)"
         return None
 
-    try:
-        client = get_client()
-        if not client.auth_check():
-            _STATUS = f"auth_check failed for {host} (wrong keys or region?)"
-            return None
-    except Exception as e:
-        _STATUS = f"connection error to {host}: {e}"
-        return None
+    last_err = ""
+    for cand_host in _candidate_hosts(primary_host):
+        os.environ["LANGFUSE_HOST"] = cand_host
+        os.environ["LANGFUSE_BASE_URL"] = cand_host
+        try:
+            try:
+                client = Langfuse(public_key=pk, secret_key=sk, host=cand_host)
+            except TypeError:
+                client = get_client()
+            if client is not None and client.auth_check():
+                _CLIENT = client
+                _STATUS = f"connected to {cand_host}"
+                return _CLIENT
+            last_err = f"auth_check failed for {cand_host} (wrong keys or region?)"
+        except Exception as e:
+            last_err = f"connection error to {cand_host}: {e}"
 
-    _CLIENT = client
-    _STATUS = f"connected to {host}"
-    return _CLIENT
+    _STATUS = last_err or f"connection error to {primary_host}"
+    return None
+
+
+def is_langfuse_connected() -> bool:
+    """Return True when Langfuse Cloud/host authentication succeeded."""
+    return get_langfuse() is not None
 
 
 def langfuse_status() -> str:

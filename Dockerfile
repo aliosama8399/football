@@ -53,7 +53,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install --python /app/.venv/bin/python \
         "opencv-python-headless>=4.10.0" "imageio-ffmpeg>=0.5.1" \
-        "supervision>=0.25.0" "polars>=0.20.0" "lap>=0.5.12" "py-cpuinfo" "ultralytics-thop>=2.2.4" "seaborn" && \
+        "supervision>=0.25.0" "polars>=0.20.0" "lap>=0.5.12" "py-cpuinfo" "ultralytics-thop>=2.2.4" "seaborn" "langfuse>=3.0.0" && \
     uv pip install --python /app/.venv/bin/python --no-deps \
         "ultralytics>=8.3.0"
 

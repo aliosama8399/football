@@ -23,6 +23,7 @@ from typing import List, Optional
 import yaml
 
 from api.utils import clean_slm_output
+from eval.langfuse_client import flush_traces, trace_step
 from models.llm_providers import get_llm_provider
 from rag.knowledge_base.config import kb_settings
 from rag.knowledge_base.context import ContextBundle, SourceRef
@@ -427,34 +428,46 @@ class KnowledgeBase:
 
     def ask(self, question: str, llm_name: Optional[str] = None,
             prefer_prediction: bool = False, memory: Optional[str] = None) -> Answer:
-        bundle = self.retrieve(question, prefer_prediction=prefer_prediction)
+        with trace_step(
+            "kb_tactical_chat",
+            input={"question": question[:500], "llm": llm_name},
+            metadata={"prefer_prediction": prefer_prediction},
+        ) as span:
+            try:
+                bundle = self.retrieve(question, prefer_prediction=prefer_prediction)
 
-        # None-safe: llm_name=None → structured answer without any LLM.
-        llm = get_llm_provider(llm_name) if llm_name else None
-        if llm is None:
-            return Answer(
-                content=self._structured_content(bundle),
-                provider="none",
-                bundle=bundle,
-            )
+                # None-safe: llm_name=None → structured answer without any LLM.
+                llm = get_llm_provider(llm_name) if llm_name else None
+                if llm is None:
+                    ans = Answer(
+                        content=self._structured_content(bundle),
+                        provider="none",
+                        bundle=bundle,
+                    )
+                    span.update(output={"provider": ans.provider, "intent": ans.bundle.intent, "reply_preview": ans.content[:400]})
+                    return ans
 
-        memory_block = f"\nRECENT CONVERSATION MEMORY:\n{memory}\n" if memory else ""
-        prompt = (
-            f"{_SYSTEM_PROMPT}\n\n{memory_block}"
-            f"{bundle.render()}\n\nQUESTION: {question}"
-        )
-        try:
-            content = clean_slm_output(_llm_generate(llm, prompt))
-            provider = getattr(llm, "provider_name", str(llm_name))
-            return Answer(content=content, provider=provider, bundle=bundle)
-        except Exception as e:
-            logger.error("KB: LLM '%s' failed (%s) — falling back to structured answer", llm_name, e)
-            return Answer(
-                content=self._structured_content(bundle),
-                provider="none",
-                bundle=bundle,
-                error=f"LLM '{llm_name}' failed: {e}",
-            )
+                memory_block = f"\nRECENT CONVERSATION MEMORY:\n{memory}\n" if memory else ""
+                prompt = (
+                    f"{_SYSTEM_PROMPT}\n\n{memory_block}"
+                    f"{bundle.render()}\n\nQUESTION: {question}"
+                )
+                try:
+                    content = clean_slm_output(_llm_generate(llm, prompt))
+                    provider = getattr(llm, "provider_name", str(llm_name))
+                    ans = Answer(content=content, provider=provider, bundle=bundle)
+                except Exception as e:
+                    logger.error("KB: LLM '%s' failed (%s) — falling back to structured answer", llm_name, e)
+                    ans = Answer(
+                        content=self._structured_content(bundle),
+                        provider="none",
+                        bundle=bundle,
+                        error=f"LLM '{llm_name}' failed: {e}",
+                    )
+                span.update(output={"provider": ans.provider, "intent": ans.bundle.intent, "reply_preview": ans.content[:400]})
+                return ans
+            finally:
+                flush_traces()
 
     @staticmethod
     def _structured_content(bundle: ContextBundle) -> str:
