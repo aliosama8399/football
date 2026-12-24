@@ -34,6 +34,11 @@ class KnowledgeBaseRepository:
                             prefer_prediction=prefer_prediction,
                             memory=memory)
 
+    @property
+    def last_trace_id(self) -> Optional[str]:
+        """Return the most recent Langfuse trace_id produced by the KnowledgeBase."""
+        return getattr(self._kb, "last_trace_id", None)
+
     # ── Backing stores ────────────────────────────────────────────────────────
 
     def head_to_head(self, team_a: str, team_b: str, limit: int = 10,

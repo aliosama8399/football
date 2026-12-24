@@ -3,13 +3,17 @@ set -e
 
 echo "==> [Entrypoint] Zero-CLI Automated Container Bootstrap Starting..."
 
-# 0. Self-healing Tactical Vision CV wheels for existing images (without overwriting CUDA torch)
-if ! python -c "import cv2, supervision, deprecate, av, polars, lap, ultralytics, torchvision, imageio_ffmpeg" >/dev/null 2>&1; then
-    echo "==> [Entrypoint] Installing missing Tactical Vision CV wheels into /app/.venv..."
-    uv pip install --python /app/.venv/bin/python --index-url https://download.pytorch.org/whl/cu126 --no-deps "torchvision==0.28.0" && \
-    uv pip install --python /app/.venv/bin/python "opencv-python-headless>=4.10.0" "imageio-ffmpeg>=0.5.1" "supervision>=0.25.0" "polars>=0.20.0" "lap>=0.5.12" "py-cpuinfo" "ultralytics-thop>=2.2.4" "seaborn" && \
-    uv pip install --python /app/.venv/bin/python --no-deps "ultralytics>=8.3.0" || \
-    echo "==> [Entrypoint] Warning: Vision CV wheel bootstrap deferred."
+# 0. Self-healing Tactical Vision CV wheels for GPU images (skipped on slim Cloud/Cloider builds)
+if [ "${DISABLE_VISION_BOOTSTRAP:-0}" != "1" ]; then
+    if ! python -c "import cv2, supervision, deprecate, av, polars, lap, ultralytics, torchvision, imageio_ffmpeg" >/dev/null 2>&1; then
+        echo "==> [Entrypoint] Installing missing Tactical Vision CV wheels into /app/.venv..."
+        uv pip install --python /app/.venv/bin/python --index-url https://download.pytorch.org/whl/cu126 --no-deps "torchvision==0.28.0" && \
+        uv pip install --python /app/.venv/bin/python "opencv-python-headless>=4.10.0" "imageio-ffmpeg>=0.5.1" "supervision>=0.25.0" "polars>=0.20.0" "lap>=0.5.12" "py-cpuinfo" "ultralytics-thop>=2.2.4" "seaborn" && \
+        uv pip install --python /app/.venv/bin/python --no-deps "ultralytics>=8.3.0" || \
+        echo "==> [Entrypoint] Warning: Vision CV wheel bootstrap deferred."
+    fi
+else
+    echo "==> [Entrypoint] DISABLE_VISION_BOOTSTRAP=1: skipping heavy CV wheel install (slim Cloud mode)."
 fi
 
 # 0b. Self-healing Langfuse Cloud SDK installation (without full image rebuild)

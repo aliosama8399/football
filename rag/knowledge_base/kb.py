@@ -23,7 +23,7 @@ from typing import List, Optional
 import yaml
 
 from api.utils import clean_slm_output
-from eval.langfuse_client import flush_traces, trace_step
+from eval.langfuse_client import current_trace_id, flush_traces, trace_step
 from models.llm_providers import get_llm_provider
 from rag.knowledge_base.config import kb_settings
 from rag.knowledge_base.context import ContextBundle, SourceRef
@@ -83,17 +83,19 @@ class Answer:
     """Result of KnowledgeBase.ask() — LLM-independent shape."""
 
     def __init__(self, content: str, provider: str, bundle: ContextBundle,
-                 error: Optional[str] = None):
+                 error: Optional[str] = None, trace_id: Optional[str] = None):
         self.content = content
         self.provider = provider
         self.bundle = bundle
         self.error = error
+        self.trace_id = trace_id
 
     def to_json(self) -> dict:
         return dict(
             content=self.content,
             provider=self.provider,
             error=self.error,
+            trace_id=self.trace_id,
             sources=[s.to_json() for s in self.bundle.sources],
             bundle=self.bundle.to_json(),
         )
@@ -117,6 +119,7 @@ class KnowledgeBase:
         self._predictor_tried = predictor is not None
         self._lock = threading.Lock()
         self._top_k = top_k or int(_rag_cfg().get("vector_top_k", 5))
+        self.last_trace_id: Optional[str] = None
 
     # ─────────────────────────────────────────────────────────────────────────
     # Lazy internals
@@ -433,6 +436,8 @@ class KnowledgeBase:
             input={"question": question[:500], "llm": llm_name},
             metadata={"prefer_prediction": prefer_prediction},
         ) as span:
+            tid = current_trace_id()
+            self.last_trace_id = tid
             try:
                 bundle = self.retrieve(question, prefer_prediction=prefer_prediction)
 
@@ -443,8 +448,9 @@ class KnowledgeBase:
                         content=self._structured_content(bundle),
                         provider="none",
                         bundle=bundle,
+                        trace_id=tid,
                     )
-                    span.update(output={"provider": ans.provider, "intent": ans.bundle.intent, "reply_preview": ans.content[:400]})
+                    span.update(output={"provider": ans.provider, "intent": ans.bundle.intent, "sources_count": len(bundle.sources), "reply_preview": ans.content[:400]})
                     return ans
 
                 memory_block = f"\nRECENT CONVERSATION MEMORY:\n{memory}\n" if memory else ""
@@ -455,7 +461,7 @@ class KnowledgeBase:
                 try:
                     content = clean_slm_output(_llm_generate(llm, prompt))
                     provider = getattr(llm, "provider_name", str(llm_name))
-                    ans = Answer(content=content, provider=provider, bundle=bundle)
+                    ans = Answer(content=content, provider=provider, bundle=bundle, trace_id=tid)
                 except Exception as e:
                     logger.error("KB: LLM '%s' failed (%s) — falling back to structured answer", llm_name, e)
                     ans = Answer(
@@ -463,8 +469,9 @@ class KnowledgeBase:
                         provider="none",
                         bundle=bundle,
                         error=f"LLM '{llm_name}' failed: {e}",
+                        trace_id=tid,
                     )
-                span.update(output={"provider": ans.provider, "intent": ans.bundle.intent, "reply_preview": ans.content[:400]})
+                span.update(output={"provider": ans.provider, "intent": ans.bundle.intent, "sources_count": len(bundle.sources), "reply_preview": ans.content[:400]})
                 return ans
             finally:
                 flush_traces()

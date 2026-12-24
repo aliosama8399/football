@@ -320,6 +320,7 @@ async def get_ui_js(nocache: str = ""):
 
 
 @app.get("/metrics", tags=["Monitoring"])
+@app.get("/api/v1/metrics", tags=["Monitoring"])
 async def metrics_endpoint():
     """Prometheus metrics scrape endpoint for Grafana and monitoring."""
     try:

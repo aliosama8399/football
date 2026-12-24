@@ -4,7 +4,7 @@
   "grounding_relevancy": 0.2936080542003277,
   "last_rag_eval_timestamp": 1797612512.2691028,
   "last_eval_timestamp": 1797613204.922879,
-  "last_updated_at": "2026-12-18 17:50:31",
+  "last_updated_at": "2026-12-24 16:17:51",
   "ragas_faithfulness": 0.6,
   "ragas_answer_relevancy": 1.0000000000000004,
   "ragas_context_precision": 0.0,
@@ -18,10 +18,10 @@
   "tactical_grounding": 0.8400000000000001,
   "prediction_latency_seconds": 42.09679495493571,
   "last_prediction_eval_timestamp": 1797613204.922879,
-  "online_evidence_score": 1.0,
-  "online_faithfulness_score": 0.0,
-  "online_query_drift_score": 0.348,
-  "last_online_rag_timestamp": 1793219614.6088047,
+  "online_evidence_score": 0.77,
+  "online_faithfulness_score": 0.25,
+  "online_query_drift_score": 0.195,
+  "last_online_rag_timestamp": 1798129071.2846634,
   "online_prediction_entropy": 0.742,
-  "last_online_prediction_timestamp": 1797616230.983981
+  "last_online_prediction_timestamp": 1798129071.9060087
 }

@@ -73,11 +73,13 @@ async def post_message(
         elif not isinstance(sources_val, list):
             sources_val = []
 
+        trace_id = getattr(getattr(chat_service, "kb_repo", None), "last_trace_id", None)
         background_tasks.add_task(
             drift_evaluator.evaluate_rag_turn,
             query=payload.content,
             answer=resp.content,
             sources=sources_val,
+            trace_id=trace_id,
         )
     except Exception:
         pass

@@ -47,6 +47,9 @@ async def predict_match(
     # Online 5-dimensional drift evaluation in background task (non-blocking)
     try:
         from api.services.drift_service import drift_evaluator
+        rag_sys = getattr(getattr(prediction_service, "rag_wrapper", None), "rag", None)
+        trace_id = getattr(rag_sys, "last_trace_id", None)
+        retrieved_ctx = getattr(rag_sys, "last_retrieved_contexts", None) or []
         background_tasks.add_task(
             drift_evaluator.evaluate_prediction_turn,
             home_team=payload.home_team,
@@ -54,7 +57,17 @@ async def predict_match(
             predicted_result=result.predicted_result,
             probabilities=result.probabilities,
             source=getattr(result, "source", "hybrid") or "hybrid",
+            trace_id=trace_id,
         )
+        if result.tactical_analysis and retrieved_ctx:
+            src_docs = [{"text": str(c)} for c in retrieved_ctx]
+            background_tasks.add_task(
+                drift_evaluator.evaluate_rag_turn,
+                query=f"Match prediction analysis {payload.home_team} vs {payload.away_team}",
+                answer=str(result.tactical_analysis),
+                sources=src_docs,
+                trace_id=trace_id,
+            )
     except Exception as e:
         logger.debug("Failed scheduling prediction drift evaluation: %s", e)
 
