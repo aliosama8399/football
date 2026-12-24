@@ -1,0 +1,6 @@
+outs:
+- md5: 7f1c48a484ccfa84fc412d14cf98e0f2.dir
+  size: 3436338
+  nfiles: 5
+  hash: md5
+  path: linkedin

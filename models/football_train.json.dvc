@@ -1,0 +1,5 @@
+outs:
+- md5: 0fc9fae5ed0b69dd236e334ca7ad07a6
+  size: 73789459
+  hash: md5
+  path: football_train.json

@@ -1,0 +1,5 @@
+outs:
+- md5: 4ae73b11893b3f3d4a2fb6bec2107f5b
+  size: 33742715
+  hash: md5
+  path: faiss.index

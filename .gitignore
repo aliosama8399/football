@@ -1,0 +1,174 @@
+# =============================================================
+#  Football Thesis — .gitignore
+#  Only source code, configs, and notebooks go to GitHub.
+#  Everything else (data, weights, caches, deps) is ignored.
+# =============================================================
+
+/data/raw/
+
+# ── Python ────────────────────────────────────────────────────
+__pycache__/
+
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+# REMOVED_SECRET
+# REMOVED_SECRET
+# ── Environments ──────────────────────────────────────────────
+.env
+.venv/
+venv/
+env/
+.conda/
+.vscode 
+
+# ── Jupyter ───────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ── VS Code ───────────────────────────────────────────────────
+.vscode/
+
+# ── Testing / linting ─────────────────────────────────────────
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+
+# =============================================================
+#  MODEL WEIGHTS & SAVED OBJECTS
+# =============================================================
+
+# PyTorch checkpoints
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# Scikit-learn / joblib serialized models
+*.joblib
+
+# HuggingFace model caches
+models/cache/
+
+# Fine-tuned adapters & merged models (can be many GBs)
+models/saved/
+models/finetuned_*/
+models/finetuned_smollm2*/
+models/finetuned_qwen25*/
+models/finetuned_smollm2-1.7b/
+models/model_storage
+# Legacy root-level model files
+match_prediction_models.joblib
+score_model.joblib
+xg_model.joblib
+result_model.joblib
+feature_scaler.joblib
+feature_list.joblib
+label_encoders.joblib
+feature_list.joblib
+
+
+# =============================================================
+#  LLAMAFACTORY (external library — very large)
+# =============================================================
+
+# Ignore the entire LlamaFactory clone except our YAML configs
+models/LlamaFactory/
+!models/LlamaFactory/examples/
+!models/LlamaFactory/examples/**/*.yaml
+
+
+# =============================================================
+#  DATA FILES
+# =============================================================
+
+
+# CSVs everywhere
+*.csv.gz
+
+
+
+# =============================================================
+#  TRAINING LOGS & CACHES
+# =============================================================
+
+# Weights & Biases run logs
+wandb/
+.agent
+# CatBoost training artifacts
+catboost_info/
+# HuggingFace dataset arrow cache
+**/cache/json/
+**/cache/*.arrow
+**/cache/*.lock
+
+# Optuna study DBs
+*.db
+optuna_study.db
+
+# General log files
+*.log
+
+
+# =============================================================
+#  VISUALIZATIONS & OUTPUTS
+# =============================================================
+
+
+# Stored in models/results/
+models/results/
+models/LlamaFactory
+models/models
+models\models
+models/saved
+models/export
+# =============================================================
+#  MISC
+# =============================================================
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Large pre-existing files in project root
+*.ipynb_checkpoints
+models/LlamaFactory
+
+away_goals_prediction.png
+cv_comparison.png
+data/raw/cl_match_cache
+_fbref_debug.html
+data_check.json
+check_columns.txt
+understat_cols_real.json
+understat_columns.txt
+understat_methods.txt
+data/collectors/match_probe.json
+data/collectors/probe_output.txt
+rag/vector_store/faiss_metadata.json
+rag/knowledge_base/team_tactics.json
+implementation_plan.md
+old/xg_prediction.png
+old/xga_prediction.png
+.kilo/plans/REMOVED_SECRET.md
+.kilo/agents/data.md
+migrations/versions/a9f4c2e7d1b6_add_messages_sources.py
+.dvcignore
+# MLflow local runs (docker version mounts a named volume)
+mlruns/
+.mlflow/
+data/raw/understat_xg_data.csv
+unsloth_compiled_cache
+
+# Tactical Vision CV uploads, outputs & downloaded weights
+data/uploads/
+data/vision_outputs/
+models/weights/vision/
+/old
+/Football_Architecture_Specification.docx
+/football_project_book.pdf

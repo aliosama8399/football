@@ -1,0 +1,6 @@
+outs:
+- md5: 399fbdde65d4c797f84d621438555d2d.dir
+  size: 280867390
+  nfiles: 45
+  hash: md5
+  path: old
