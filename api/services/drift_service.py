@@ -31,6 +31,33 @@ from monitoring.metrics_registry import (
 
 logger = logging.getLogger("drift_service")
 
+
+def _emit_langfuse_scores(
+    scores: Dict[str, float],
+    trace_name: str,
+    trace_id: Optional[str] = None,
+    metadata: Optional[Dict[str, Any]] = None,
+    comment: Optional[str] = None,
+) -> None:
+    """Attach RAG & 5-D drift scores to an existing Langfuse trace (or open a dedicated span)."""
+    try:
+        from eval.langfuse_client import current_trace_id, flush_traces, is_langfuse_connected, log_score, trace_step
+
+        if not is_langfuse_connected():
+            return
+        if trace_id:
+            for name, value in scores.items():
+                log_score(name, float(value), comment=comment, trace_id=trace_id)
+        else:
+            with trace_step(trace_name, metadata=metadata or {}, input=metadata or {}) as span:
+                tid = current_trace_id()
+                span.update(output=scores)
+                for name, value in scores.items():
+                    log_score(name, float(value), comment=comment, trace_id=tid)
+        flush_traces()
+    except Exception as exc:
+        logger.debug("Langfuse drift score emit skipped: %s", exc)
+
 _DRIFT_STATE_PATH = Path(__file__).resolve().parent.parent.parent / "monitoring" / "online_drift_state.json"
 
 # Common football terminology tokens for out-of-domain detection
@@ -113,6 +140,7 @@ class OnlineDriftEvaluator:
         query: str,
         answer: str,
         sources: Optional[List[Dict[str, Any]]] = None,
+        trace_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Evaluate a single live RAG turn:
@@ -205,6 +233,25 @@ class OnlineDriftEvaluator:
             query_drift_score=round(query_drift_score, 3),
             drift_type=primary_drift,
         )
+        lf_scores: Dict[str, float] = {
+            "rag_evidence_score": round(rolling_evidence, 3),
+            "rag_faithfulness_score": round(rolling_faithfulness, 3),
+            "rag_query_drift_score": round(query_drift_score, 3),
+            "rag_drift_detected": 1.0 if detected_drifts else 0.0,
+        }
+        for dt in detected_drifts:
+            lf_scores[f"rag_drift_{dt}"] = 1.0
+        _emit_langfuse_scores(
+            lf_scores,
+            trace_name="online_rag_drift_eval",
+            trace_id=trace_id,
+            metadata={
+                "query_len": q_len,
+                "sources_count": len(sources or []),
+                "detected_drifts": detected_drifts,
+            },
+            comment=", ".join(detected_drifts) if detected_drifts else "no drift detected",
+        )
         self._save_state()
 
         return {
@@ -224,6 +271,7 @@ class OnlineDriftEvaluator:
         predicted_result: str,
         probabilities: Optional[Dict[str, float]] = None,
         source: str = "hybrid",
+        trace_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Evaluate a single live match prediction:
@@ -273,6 +321,23 @@ class OnlineDriftEvaluator:
             entropy=round(normalized_entropy, 3),
             drift_type=primary_drift,
         )
+        _emit_langfuse_scores(
+            {
+                "prediction_entropy": round(normalized_entropy, 3),
+                "prediction_home_bias_ratio": round(h_ratio, 3),
+                "prediction_drift_detected": 1.0 if detected_drifts else 0.0,
+            },
+            trace_name="online_prediction_drift_eval",
+            trace_id=trace_id,
+            metadata={
+                "home_team": home_team,
+                "away_team": away_team,
+                "predicted_result": outcome,
+                "source": source,
+                "detected_drifts": detected_drifts,
+            },
+            comment=", ".join(detected_drifts) if detected_drifts else "balanced distribution",
+        )
         self._save_state()
 
         return {
@@ -290,6 +355,7 @@ class OnlineDriftEvaluator:
         original_prediction: str,
         override_prediction: str,
         reason: Optional[str] = None,
+        trace_id: Optional[str] = None,
     ):
         """
         Record a human supervisor override indicating concept drift or model failure.
@@ -306,6 +372,17 @@ class OnlineDriftEvaluator:
             "reason": reason,
         })
         football_drift_detected_total.labels(drift_type="concept_supervisor_override").inc()
+        _emit_langfuse_scores(
+            {"concept_supervisor_override": 1.0},
+            trace_name="online_concept_drift_override",
+            trace_id=trace_id,
+            metadata={
+                "match_id": match_id,
+                "original_prediction": original_prediction,
+                "override_prediction": override_prediction,
+            },
+            comment=reason or "supervisor override",
+        )
         self._save_state()
 
 

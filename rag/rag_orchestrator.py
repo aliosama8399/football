@@ -28,7 +28,7 @@ except ImportError:
     from rag.providers.gnn_provider import GNNPredictionProvider  # fallback to torch if ONNX missing
 from api.utils import clean_slm_output
 from models.llm_providers              import get_llm_provider, resolve_default_provider
-from eval.langfuse_client             import flush_traces, trace_step
+from eval.langfuse_client             import current_trace_id, flush_traces, trace_step
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -237,6 +237,8 @@ class FootballRAGSystem:
             input={"question": question[:500], "as_of": as_of, "teams": teams},
             metadata={"kg_provider": type(self.kg).__name__, "vector_provider": type(self.vector).__name__},
         ) as root_span:
+            trace_id = current_trace_id()
+            self.last_trace_id = trace_id
             try:
                 if teams is None:
                     with trace_step("entity_extraction", input={"question": question}, metadata={"question": question}) as span:
@@ -257,6 +259,7 @@ class FootballRAGSystem:
                     contexts.append(kg_context.strip())
                 if vec_context and vec_context.strip():
                     contexts.append(vec_context.strip())
+                self.last_retrieved_contexts = contexts
 
                 if self.llm is None:
                     fallback_text = json.dumps({
@@ -271,8 +274,9 @@ class FootballRAGSystem:
                         "kg_context": kg_context,
                         "vector_context": vec_context,
                         "teams": teams,
+                        "trace_id": trace_id,
                     }
-                    root_span.update(output={"fallback": True, "teams": teams})
+                    root_span.update(output={"fallback": True, "teams": teams, "context_chunks_count": len(contexts)})
                     return out
 
                 model_name = getattr(self.llm, "_backend", None) or getattr(self.llm, "model_name", None) or type(self.llm).__name__
@@ -288,13 +292,14 @@ class FootballRAGSystem:
                         )
                         res = clean_slm_output(res)
                         span.update(output=res)
-                        root_span.update(output={"response": res[:600], "teams": teams})
+                        root_span.update(output={"response": res[:600], "teams": teams, "context_chunks_count": len(contexts)})
                         return {
                             "response": res,
                             "retrieved_contexts": contexts,
                             "kg_context": kg_context,
                             "vector_context": vec_context,
                             "teams": teams,
+                            "trace_id": trace_id,
                         }
                     except Exception as e:
                         logger.error("LLM inference failed in query_with_context(): %s. Returning compact fallback status.", e)
@@ -305,13 +310,14 @@ class FootballRAGSystem:
                             "note": "LLM runtime failure; degraded to quantitative/context fallback.",
                         }, ensure_ascii=False)
                         span.update(output=fallback_res)
-                        root_span.update(output={"fallback": True, "error": f"{type(e).__name__}: {e}"})
+                        root_span.update(output={"fallback": True, "error": f"{type(e).__name__}: {e}", "context_chunks_count": len(contexts)})
                         return {
                             "response": fallback_res,
                             "retrieved_contexts": contexts,
                             "kg_context": kg_context,
                             "vector_context": vec_context,
                             "teams": teams,
+                            "trace_id": trace_id,
                         }
             finally:
                 flush_traces()

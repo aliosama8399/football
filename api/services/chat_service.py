@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 
 from fastapi import HTTPException, status
 
@@ -123,6 +124,7 @@ class ChatService:
             {"stage": "hybrid_rag_and_gnn", "status": "executing"},
         )
 
+        t_req = time.perf_counter()
         answer = await asyncio.to_thread(
             self.kb_repo.ask,
             content,
@@ -130,6 +132,7 @@ class ChatService:
             prefer_prediction=(conversation.mode == "prediction"),
             memory=memory_context,
         )
+        elapsed_s = max(0.0, time.perf_counter() - t_req)
 
         reply_content = answer.content
         if answer.provider != "none" or not reply_content.lstrip().startswith("{"):
@@ -154,6 +157,21 @@ class ChatService:
             content=reply_content,
             sources=sources_json,
         )
+        try:
+            from api.services.drift_service import drift_evaluator
+            from monitoring.metrics_registry import api_rag_queries_total, api_rag_query_latency_seconds
+
+            api_rag_queries_total.labels(status="success").inc()
+            api_rag_query_latency_seconds.observe(elapsed_s)
+            await asyncio.to_thread(
+                drift_evaluator.evaluate_rag_turn,
+                query=content,
+                answer=reply_content,
+                sources=sources_list,
+                trace_id=getattr(answer, "trace_id", None) or getattr(self.kb_repo, "last_trace_id", None),
+            )
+        except Exception:
+            pass
         yield self._format_sse("citations", {"sources": sources_list})
         yield self._format_sse(
             "done",

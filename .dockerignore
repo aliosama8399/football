@@ -1,0 +1,64 @@
+# Virtualenvs / envs
+.venv/
+venv/
+.conda/
+
+# ONNX + model artifacts — mounted as volumes at runtime, NEVER baked in
+models/export/
+models/onnx/
+models/ checkpoints/
+models/checkpoints/
+models/saved/
+models/cache/
+models/finetuned*/
+models/LlamaFactory/
+models/results/
+*.onnx
+*.onnx_data
+*.safetensors
+*.pt
+*.pth
+*.pkl
+*.joblib
+
+# MLflow & Monitoring runtime artifacts (mounted as volumes)
+mlruns/
+mlflow_store/
+eval/results/
+rag/vector_store/
+
+# HF / torch caches
+cache_dir/
+.hf_cache/
+wandb/
+
+# Raw data & heavy media outputs (NEVER bake into Docker images)
+data/raw/
+data/finetune/
+data/uploads/
+data/vision_outputs/
+models/weights/
+screenshots/
+*.mp4
+*.webm
+*.mkv
+*.avi
+*.mov
+
+# Git, IDE & Agent tooling
+.git/
+.gitignore
+.agent/
+.kilo/
+.vscode/
+.idea/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.log
+
+# Docs not needed at runtime
+old/
+football_project_book.*
+*.pdf
+*.docx
